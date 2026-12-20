@@ -85,11 +85,16 @@ private val GAP = 14.dp
 
 /**
  * Màn đồng hồ có thêm widget nhạc khi máy tính đang mở nhạc.
- * Ngang: widget ở bên phải; dọc: ở dưới. Kéo widget ra mép để ẩn, kéo từ mép vào để hiện lại,
+ * Ngang: widget ở bên phải; dọc: ở dưới. Vuốt từ phải sang trái ở bất kỳ đâu để hiện, vuốt ngược lại (hoặc kéo widget ra mép) để ẩn,
  * đồng hồ tự thu nhỏ nhường chỗ.
  */
 @Composable
-fun ClockWithMusic(link: PcLink, onExit: () -> Unit, modifier: Modifier = Modifier, clock: @Composable (Modifier) -> Unit) {
+fun ClockWithMusic(
+    link: PcLink,
+    onExit: () -> Unit,
+    modifier: Modifier = Modifier,
+    clock: @Composable (area: Modifier, onSwipe: (open: Boolean) -> Unit) -> Unit,
+) {
     val prefs = LocalContext.current.getSharedPreferences("streamdesk", Context.MODE_PRIVATE)
     val sys by link.system.collectAsState()
     val hasMusic = sys.status != PlayStatus.NONE && sys.title.isNotBlank()
@@ -117,7 +122,7 @@ fun ClockWithMusic(link: PcLink, onExit: () -> Unit, modifier: Modifier = Modifi
         clock(
             if (landscape) Modifier.fillMaxHeight().width(maxWidth - taken)
             else Modifier.fillMaxWidth().height(maxHeight - taken),
-        )
+        ) { v -> if (hasMusic) setOpen(v) }
 
         if (hasMusic || reveal.value > 0.01f) {
             val density = LocalDensity.current
@@ -153,27 +158,6 @@ fun ClockWithMusic(link: PcLink, onExit: () -> Unit, modifier: Modifier = Modifi
                 )
             }
 
-            // Vùng kéo vô hình ở mép trong của widget (kể cả khi widget đã ẩn hết, nằm sát mép màn hình).
-            val handleShift = with(density) { (GAP + 2.dp).toPx() }
-            Box(
-                Modifier
-                    .align(if (landscape) Alignment.CenterEnd else Alignment.BottomCenter)
-                    .offset {
-                        val toEdge = shift - with(density) { (travel + GAP).toPx() }.roundToInt()
-                        if (landscape) IntOffset(toEdge - handleShift.roundToInt() / 2, 0) else IntOffset(0, toEdge - handleShift.roundToInt() / 2)
-                    }
-                    .then(if (landscape) Modifier.width(30.dp).height(96.dp) else Modifier.width(110.dp).height(30.dp))
-                    .pointerInput(landscape, dragPx) {
-                        detectDragGestures(
-                            onDragEnd = { setOpen(reveal.value > 0.5f) },
-                            onDragCancel = { setOpen(open) },
-                        ) { c, d ->
-                            c.consume()
-                            val delta = if (landscape) -d.x else -d.y
-                            scope.launch { reveal.snapTo((reveal.value + delta / dragPx).coerceIn(0f, 1.05f)) }
-                        }
-                    }
-            )
         }
     }
 }

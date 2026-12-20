@@ -72,7 +72,7 @@ fun ClockScreen(link: PcLink, onExit: () -> Unit, modifier: Modifier = Modifier)
         haptic.performHapticFeedback(HapticFeedbackType.SegmentTick)
     }
 
-    ClockWithMusic(link, onExit, modifier) { clockArea ->
+    ClockWithMusic(link, onExit, modifier) { clockArea, onSwipe ->
     Box(
         clockArea.pointerInput(Unit) {
             val swipeMin = 60.dp.toPx()
@@ -84,6 +84,7 @@ fun ClockScreen(link: PcLink, onExit: () -> Unit, modifier: Modifier = Modifier)
                 var start: Offset? = null
                 var last: Offset? = null
                 var moved = 0f
+                var lastOne = down.position
                 do {
                     val ev = awaitPointerEvent()
                     val pressed = ev.changes.filter { it.pressed }
@@ -94,6 +95,7 @@ fun ClockScreen(link: PcLink, onExit: () -> Unit, modifier: Modifier = Modifier)
                         last = c
                     } else if (pressed.size == 1) {
                         moved = max(moved, (pressed[0].position - down.position).getDistance())
+                        lastOne = pressed[0].position
                     }
                     ev.changes.forEach { it.consume() }
                 } while (ev.changes.any { it.pressed })
@@ -108,6 +110,13 @@ fun ClockScreen(link: PcLink, onExit: () -> Unit, modifier: Modifier = Modifier)
                     }
                 } else if (maxFingers == 1 && moved < tapSlop) {
                     exit()
+                } else if (maxFingers == 1) {
+                    // 1 ngón: vuốt phải → trái (hoặc lên) mở widget nhạc, vuốt ngược lại thì ẩn.
+                    val d = lastOne - down.position
+                    when {
+                        abs(d.x) >= abs(d.y) && abs(d.x) > swipeMin -> onSwipe(d.x < 0)
+                        abs(d.y) > swipeMin -> onSwipe(d.y < 0)
+                    }
                 }
             }
         },
