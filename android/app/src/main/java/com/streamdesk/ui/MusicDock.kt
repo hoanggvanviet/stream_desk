@@ -118,8 +118,7 @@ fun ClockWithMusic(
     }
     LaunchedEffect(hasMusic) { reveal.animateTo(if (hasMusic && open) 1f else 0f, SLIDE) }
 
-    // Kéo tới đâu widget theo tới đó; thả tay: phải kéo gần hết hành trình mới đổi trạng thái,
-    // chưa đủ thì widget trượt về chỗ cũ.
+    // Kéo tới đâu widget theo tới đó; thả tay thì tự đi tiếp hoặc trượt về (xem settle).
     var dragPx by remember { mutableFloatStateOf(1f) }
     fun dragBy(delta: Float) {
         if (!hasMusic) return
@@ -127,7 +126,8 @@ fun ClockWithMusic(
     }
     fun settle() {
         if (!hasMusic) return
-        val v = if (open) reveal.value > 0.15f else reveal.value >= 0.85f
+        // Kéo quá 30% quãng đường rồi thả: widget tự đi tiếp đến hết; chưa tới thì trượt về.
+        val v = if (open) reveal.value > 0.7f else reveal.value >= 0.3f
         if (v == open) scope.launch { reveal.animateTo(if (v) 1f else 0f, SLIDE) } else setOpen(v)
     }
 
