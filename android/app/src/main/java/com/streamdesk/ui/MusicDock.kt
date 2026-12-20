@@ -136,7 +136,8 @@ fun ClockWithMusic(
         val panelMain: Dp = if (landscape) minOf(320.dp, maxWidth * 0.42f) else maxWidth - GAP * 2
         val panelCross: Dp = if (landscape) minOf(maxHeight - GAP * 2, 300.dp) else minOf(250.dp, maxHeight * 0.4f)
         val travel = panelMain.takeIf { landscape } ?: panelCross
-        dragPx = with(LocalDensity.current) { travel.toPx() }
+        // Quãng kéo bằng 1/4 hành trình của widget: widget đi nhanh gấp 4 lần ngón tay.
+        dragPx = with(LocalDensity.current) { travel.toPx() } / 4f
         val r = reveal.value.coerceIn(0f, 1f)
         val taken = (travel + GAP * 2) * r.coerceAtMost(1f)
 
