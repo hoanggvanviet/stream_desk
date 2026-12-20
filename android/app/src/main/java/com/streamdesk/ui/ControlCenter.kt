@@ -54,6 +54,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
@@ -127,8 +128,9 @@ fun MixerScreen(state: LinkState.Connected, mixer: Mixer, icons: Map<String, Ima
         val screenW = maxWidth
         val screenH = maxHeight
         val landscape = screenW > screenH
-        val cols = if (landscape) 6 else 4
-        val rows = if (landscape) 3 else 4
+        // Ngang 7x3, dọc 4x5: chừa chỗ cho nút đổi tông sáng/tối và nút bật/tắt trợ lý.
+        val cols = if (landscape) 7 else 4
+        val rows = if (landscape) 3 else 5
         val gap = 14.dp
         val pad = 18.dp
         val u = minOf(
@@ -148,9 +150,9 @@ fun MixerScreen(state: LinkState.Connected, mixer: Mixer, icons: Map<String, Ima
             PowerBlock(u, gap, link, onAsk = { confirm = it }, modifier = Modifier.cell(0, 0, 2, 2))
             MediaBlock(sys, art, u, link, { showPlayer = true }, Modifier.cell(2, 0, 2, 2))
 
-            val sliderH = if (landscape) 3 else 2
+            val sliderH = 3
             val sliderRow = if (landscape) 0 else 2
-            val sliderCol = if (landscape) 4 else 2
+            val sliderCol = if (landscape) 5 else 2
             SyncedSlider(
                 key = "master",
                 value = mixer.masterVolume,
@@ -160,7 +162,7 @@ fun MixerScreen(state: LinkState.Connected, mixer: Mixer, icons: Map<String, Ima
                 u = u,
                 modifier = Modifier.cell(sliderCol, sliderRow, 1, sliderH),
             ) { onLight ->
-                Svg(if (mixer.masterMuted) MuteSvg else VolumeSvg, if (onLight) IosBlue else Lt.Label, Modifier.size(u * 0.3f))
+                Svg(if (mixer.masterMuted) MuteSvg else VolumeSvg, if (onLight) IosBlue else Lt.Label, Modifier.size(u * 0.26f))
             }
             SyncedSlider(
                 key = "brightness",
@@ -172,7 +174,7 @@ fun MixerScreen(state: LinkState.Connected, mixer: Mixer, icons: Map<String, Ima
                 u = u,
                 modifier = Modifier.cell(sliderCol + 1, sliderRow, 1, sliderH),
             ) { onLight ->
-                Svg(SunSvg, if (onLight) SunYellow else Lt.Label, Modifier.size(u * 0.32f))
+                Svg(SunSvg, if (onLight) SunYellow else Lt.Label, Modifier.size(u * 0.27f))
             }
 
             CcButton(
@@ -181,22 +183,41 @@ fun MixerScreen(state: LinkState.Connected, mixer: Mixer, icons: Map<String, Ima
                 onClick = { link.setMicMuted(!mixer.micMuted) },
                 modifier = Modifier.cell(0, 2),
             ) { on ->
-                if (on) Svg(MicOffSvg, Ios.Red, Modifier.size(u * 0.4f)) else Svg(MicSvg, Lt.Label, Modifier.size(u * 0.4f))
+                if (on) Svg(MicOffSvg, Ios.Red, Modifier.size(u * 0.33f)) else Svg(MicSvg, Lt.Label, Modifier.size(u * 0.33f))
             }
             CcButton(
                 on = mixer.masterMuted,
                 onClick = { link.setMasterMuted(!mixer.masterMuted) },
                 modifier = Modifier.cell(1, 2),
             ) { on ->
-                if (on) Svg(MuteSvg, Ios.Red, Modifier.size(u * 0.4f)) else Svg(VoiceSvg, Lt.Label, Modifier.size(u * 0.36f))
+                if (on) Svg(MuteSvg, Ios.Red, Modifier.size(u * 0.33f)) else Svg(VoiceSvg, Lt.Label, Modifier.size(u * 0.3f))
             }
             AppsPill(
                 apps = mixer.apps,
                 icons = icons,
                 u = u,
                 onClick = { showApps = true },
-                modifier = if (landscape) Modifier.cell(2, 2, 2, 1) else Modifier.cell(0, 3, 2, 1),
+                modifier = if (landscape) Modifier.cell(2, 2, 3, 1) else Modifier.cell(0, 4, 2, 1),
             )
+
+            // Đổi tông sáng/tối của màn điều khiển.
+            val context = LocalContext.current
+            CcButton(
+                on = false,
+                onClick = { Tone.toggle(context) },
+                modifier = if (landscape) Modifier.cell(4, 0) else Modifier.cell(0, 3),
+            ) {
+                Svg(ContrastSvg, Lt.Label, Modifier.size(u * 0.3f))
+            }
+            // Bật/tắt trợ lý "Javit ơi" (tắt thì micro không nghe nữa).
+            val voiceOn by voice.enabled.collectAsState()
+            CcButton(
+                on = voiceOn,
+                onClick = { voice.setEnabled(!voiceOn) },
+                modifier = if (landscape) Modifier.cell(4, 1) else Modifier.cell(1, 3),
+            ) { on ->
+                Svg(AssistantSvg, if (on) Color(0xFFBF5AF2) else Lt.Label, Modifier.size(u * 0.32f))
+            }
         }
 
         // Màn "Đang phát": bung ra từ khối nhạc.
@@ -383,17 +404,17 @@ private fun PowerBlock(u: Dp, gap: Dp, link: PcLink, onAsk: (PowerAction) -> Uni
                     locked = true
                 },
                 modifier = Modifier.size(d),
-            ) { on -> Svg(LockSvg, if (on) Ios.SymbolOnLight else Lt.Label, Modifier.size(d * 0.4f)) }
+            ) { on -> Svg(LockSvg, if (on) Ios.SymbolOnLight else Lt.Label, Modifier.size(d * 0.34f)) }
             CcButton(false, { onAsk(PowerAction.Sleep) }, Modifier.size(d)) {
-                Svg(MoonSvg, Lt.Label, Modifier.size(d * 0.4f))
+                Svg(MoonSvg, Lt.Label, Modifier.size(d * 0.34f))
             }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(p)) {
             CcButton(false, { onAsk(PowerAction.Restart) }, Modifier.size(d)) {
-                Svg(RestartSvg, Lt.Label, Modifier.size(d * 0.42f))
+                Svg(RestartSvg, Lt.Label, Modifier.size(d * 0.36f))
             }
             CcButton(false, { onAsk(PowerAction.Shutdown) }, Modifier.size(d)) {
-                Svg(PowerSvg, Lt.Label, Modifier.size(d * 0.4f))
+                Svg(PowerSvg, Lt.Label, Modifier.size(d * 0.34f))
             }
         }
     }
@@ -473,7 +494,7 @@ private fun MediaBlock(sys: SystemState, art: ImageBitmap?, u: Dp, link: PcLink,
             horizontalArrangement = Arrangement.SpaceEvenly,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            MediaKey(u * 0.5f, { link.media("prev") }) { Svg(PrevSvg, Lt.Label, Modifier.size(u * 0.3f)) }
+            MediaKey(u * 0.5f, { link.media("prev") }) { Svg(PrevSvg, Lt.Label, Modifier.size(u * 0.25f)) }
             MediaKey(u * 0.56f, { link.media("play_pause") }) {
                 AnimatedContent(
                     targetState = playing,
@@ -482,9 +503,9 @@ private fun MediaBlock(sys: SystemState, art: ImageBitmap?, u: Dp, link: PcLink,
                             (scaleOut(targetScale = 0.5f) + fadeOut())
                     },
                     label = "play",
-                ) { p -> Svg(if (p) PauseSvg else PlaySvg, Lt.Label, Modifier.size(u * 0.36f)) }
+                ) { p -> Svg(if (p) PauseSvg else PlaySvg, Lt.Label, Modifier.size(u * 0.3f)) }
             }
-            MediaKey(u * 0.5f, { link.media("next") }) { Svg(NextSvg, Lt.Label, Modifier.size(u * 0.3f)) }
+            MediaKey(u * 0.5f, { link.media("next") }) { Svg(NextSvg, Lt.Label, Modifier.size(u * 0.25f)) }
         }
     }
 }

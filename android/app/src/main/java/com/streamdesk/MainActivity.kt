@@ -24,6 +24,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         hideSystemBars()
+        com.streamdesk.ui.Tone.load(this)
         // Bàn phím đóng lại thì Android hay hiện lại thanh trạng thái: ẩn lại.
         ViewCompat.setOnApplyWindowInsetsListener(window.decorView) { v, insets ->
             if (!insets.isVisible(WindowInsetsCompat.Type.ime()) && insets.isVisible(WindowInsetsCompat.Type.statusBars())) {

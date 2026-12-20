@@ -44,6 +44,9 @@ class VoiceAssistant(private val context: Context, private val link: PcLink) {
 
     private val _ui = MutableStateFlow(VoiceUi())
     val ui: StateFlow<VoiceUi> = _ui
+    /** Người dùng có bật trợ lý không (nút trên màn điều khiển). Tắt thì không mở micro. */
+    private val _enabled = MutableStateFlow(prefs.getBoolean(PREF_ENABLED, true))
+    val enabled: StateFlow<Boolean> = _enabled
     private val _setup = MutableStateFlow(VoiceSetup())
     val setup: StateFlow<VoiceSetup> = _setup
     private val _actions = MutableSharedFlow<VoiceAction>(extraBufferCapacity = 8)
@@ -66,9 +69,21 @@ class VoiceAssistant(private val context: Context, private val link: PcLink) {
     fun hasMicPermission() =
         context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
 
+    fun setEnabled(on: Boolean) {
+        _enabled.value = on
+        prefs.edit().putBoolean(PREF_ENABLED, on).apply()
+        if (on) {
+            if (wanted) start()
+        } else {
+            val keep = wanted
+            stop()
+            wanted = keep
+        }
+    }
+
     fun start() {
         wanted = true
-        if (!hasMicPermission()) return
+        if (!_enabled.value || !hasMicPermission()) return
         if (model == null) {
             load()
             return
@@ -379,6 +394,7 @@ class VoiceAssistant(private val context: Context, private val link: PcLink) {
         private const val MIN_SPK_FRAMES = 40
         private const val MIN_ENROLL_FRAMES = 50
         const val PREF_PRINT = "voice_print"
+        const val PREF_ENABLED = "voice_enabled"
         const val PREF_THRESHOLD = "voice_threshold"
         const val DEFAULT_THRESHOLD = 0.45f
 

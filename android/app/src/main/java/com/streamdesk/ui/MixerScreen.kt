@@ -255,7 +255,7 @@ internal fun IosSlider(
             ) {
                 Text(
                     "${(value * 100).roundToInt()}%",
-                    color = Lt.Label,
+                    color = if (fill > 0.86f && !muted) Ios.SymbolOnLight else Lt.Label,
                     fontFamily = Rounded,
                     fontWeight = FontWeight.ExtraBold,
                     fontSize = 15.sp,

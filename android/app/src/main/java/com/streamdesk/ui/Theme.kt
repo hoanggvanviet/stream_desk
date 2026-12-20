@@ -15,6 +15,9 @@ import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import android.content.Context
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
@@ -52,31 +55,57 @@ object Ios {
     fun <T> smooth() = spring<T>(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMediumLow)
 }
 
-/** Màu cho giao diện sáng (màn điều khiển), giống Control Center iOS ở chế độ sáng. */
-object Lt {
-    val Label = Color(0xFF000000)
-    val Secondary = Color(0x993C3C43)
-    val Tertiary = Color(0x4D3C3C43)
-    val Module = Color(0x8CFFFFFF)   // khối lớn: trắng đục
-    val Button = Color(0x14000000)   // nút tròn khi tắt: xám nhạt
-    val Track = Color(0x24000000)    // rãnh thanh trượt
-    val Sheet = Color(0xF7F7F7FA)    // bảng nổi, hộp hỏi lại
-    val Divider = Color(0x29000000)
-    val Scrim = Color(0x40000000)
-    val Blue = Color(0xFF007AFF)
+/** Tông màu của màn điều khiển: sáng hoặc tối. Đọc trong lúc vẽ nên đổi là giao diện tự vẽ lại. */
+object Tone {
+    private const val PREF = "tone"
+    var dark by mutableStateOf(false)
+        private set
+
+    fun load(context: Context) {
+        dark = context.getSharedPreferences("streamdesk", Context.MODE_PRIVATE).getString(PREF, "light") == "dark"
+    }
+
+    fun toggle(context: Context) {
+        dark = !dark
+        context.getSharedPreferences("streamdesk", Context.MODE_PRIVATE).edit()
+            .putString(PREF, if (dark) "dark" else "light").apply()
+    }
 }
 
-/** Lớp kính sáng: nền trắng đục, viền trắng phía trên, viền xám rất nhạt phía dưới để tách khỏi nền. */
+/** Màu của màn điều khiển theo tông hiện tại (giống Control Center iOS ở chế độ sáng / tối). */
+object Lt {
+    private inline fun pick(light: Long, dark: Long) = Color(if (Tone.dark) dark else light)
+    val Label get() = pick(0xFF000000, 0xFFFFFFFF)
+    val Secondary get() = pick(0x993C3C43, 0x99EBEBF5)
+    val Tertiary get() = pick(0x4D3C3C43, 0x4DEBEBF5)
+    val Module get() = pick(0x8CFFFFFF, 0x1FFFFFFF)   // khối lớn
+    val Button get() = pick(0x14000000, 0x24FFFFFF)   // nút tròn khi tắt
+    val Track get() = pick(0x24000000, 0x24FFFFFF)    // rãnh thanh trượt
+    val Sheet get() = pick(0xF7F7F7FA, 0xF52C2C2E)    // bảng nổi, hộp hỏi lại
+    val Divider get() = pick(0x29000000, 0x2EFFFFFF)
+    val Scrim get() = pick(0x40000000, 0xB8000000)
+    val Blue get() = pick(0xFF007AFF, 0xFF0A84FF)
+}
+
+/** Lớp kính của màn điều khiển: viền sáng phía trên mờ dần xuống dưới. */
 fun Modifier.lightGlass(shape: Shape, tint: Color = Lt.Module): Modifier = this
     .clip(shape)
     .background(tint)
     .border(
         1.dp,
-        Brush.verticalGradient(
-            0f to Color.White.copy(alpha = 0.95f),
-            0.6f to Color.White.copy(alpha = 0.35f),
-            1f to Color.Black.copy(alpha = 0.06f),
-        ),
+        if (Tone.dark) {
+            Brush.verticalGradient(
+                0f to Color.White.copy(alpha = 0.40f),
+                0.5f to Color.White.copy(alpha = 0.08f),
+                1f to Color.White.copy(alpha = 0.16f),
+            )
+        } else {
+            Brush.verticalGradient(
+                0f to Color.White.copy(alpha = 0.95f),
+                0.6f to Color.White.copy(alpha = 0.35f),
+                1f to Color.Black.copy(alpha = 0.06f),
+            )
+        },
         shape,
     )
 
@@ -103,7 +132,7 @@ fun Modifier.glass(shape: Shape, tint: Color = Color.White.copy(alpha = 0.10f)):
         shape,
     )
 
-/** Nền tối có các vệt màu hồng/tím trôi chậm, để lớp kính có thứ "nhìn xuyên qua". */
+/** Nền có các vầng sáng trôi chậm (sáng: xanh/tím nhạt; tối: xám xanh), để lớp kính có thứ "nhìn xuyên qua". */
 @Composable
 fun Wallpaper(modifier: Modifier = Modifier, content: @Composable BoxScope.() -> Unit) {
     val t by rememberInfiniteTransition(label = "wall").animateFloat(
@@ -114,7 +143,7 @@ fun Wallpaper(modifier: Modifier = Modifier, content: @Composable BoxScope.() ->
     Box(
         modifier
             .fillMaxSize()
-            .background(Color(0xFFEDEEF3))
+            .background(if (Tone.dark) Color(0xFF0B0B0D) else Color(0xFFEDEEF3))
             .drawBehind {
                 val w = size.width
                 val h = size.height
@@ -123,9 +152,10 @@ fun Wallpaper(modifier: Modifier = Modifier, content: @Composable BoxScope.() ->
                     radius = r,
                     center = Offset(x, y),
                 )
-                blob(w * (0.15f + 0.10f * t), h * (0.20f + 0.10f * t), maxOf(w, h) * 0.55f, Color(0x80B9D4FF))
-                blob(w * (0.90f - 0.12f * t), h * (0.85f - 0.08f * t), maxOf(w, h) * 0.60f, Color(0x66D6CCFF))
-                blob(w * (0.55f + 0.08f * t), h * (0.55f - 0.12f * t), maxOf(w, h) * 0.35f, Color(0xCCFFFFFF))
+                val dark = Tone.dark
+                blob(w * (0.15f + 0.10f * t), h * (0.20f + 0.10f * t), maxOf(w, h) * 0.55f, Color(if (dark) 0x553A4766L else 0x80B9D4FFL))
+                blob(w * (0.90f - 0.12f * t), h * (0.85f - 0.08f * t), maxOf(w, h) * 0.60f, Color(if (dark) 0x44454A5CL else 0x66D6CCFFL))
+                blob(w * (0.55f + 0.08f * t), h * (0.55f - 0.12f * t), maxOf(w, h) * 0.35f, Color(if (dark) 0x1AFFFFFFL else 0xCCFFFFFFL))
             },
         content = content,
     )
