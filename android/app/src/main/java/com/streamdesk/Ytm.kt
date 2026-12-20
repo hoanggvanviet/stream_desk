@@ -12,7 +12,14 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.util.concurrent.TimeUnit
 
-/** Một bài trong hàng chờ / kết quả tìm kiếm của YouTube Music. */
+/** Tên hiển thị của nguồn nhạc. */
+fun sourceName(source: String) = when (source) {
+    "yt" -> "YouTube"
+    "sc" -> "SoundCloud"
+    else -> "YouTube Music"
+}
+
+/** Một bài trong hàng chờ / kết quả tìm kiếm (YouTube Music, YouTube hoặc SoundCloud). */
 data class Track(val vid: String, val title: String, val artist: String, val len: String, val thumb: String)
 
 data class Playlist(val id: String, val title: String, val sub: String)
@@ -20,6 +27,8 @@ data class Playlist(val id: String, val title: String, val sub: String)
 /** Trạng thái do extension Chrome gửi về. available = false khi chưa mở YouTube Music / chưa cài extension. */
 data class YtmQueue(
     val available: Boolean = false,
+    /** ytm = YouTube Music, yt = YouTube, sc = SoundCloud. */
+    val source: String = "ytm",
     val items: List<Track> = emptyList(),
     val current: Int = -1,
     val playlists: List<Playlist> = emptyList(),
@@ -39,6 +48,7 @@ internal fun JSONArray?.tracks(): List<Track> {
 
 internal fun JSONObject.toQueue() = YtmQueue(
     available = optBoolean("available"),
+    source = optString("source", "ytm").ifBlank { "ytm" },
     items = optJSONArray("items").tracks(),
     current = optInt("current", -1),
     playlists = optJSONArray("playlists")?.let { a ->

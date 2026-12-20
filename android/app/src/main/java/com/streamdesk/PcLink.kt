@@ -174,6 +174,11 @@ class PcLink(context: Context) {
         socket?.send(JSONObject().put("type", "ytm_search").put("q", q).toString())
     }
 
+    /** Xóa từ khóa và kết quả tìm kiếm cũ. */
+    fun clearSearch() {
+        _results.value = YtmResults()
+    }
+
     /** play_pause, next, prev */
     fun media(action: String) {
         if (action == "play_pause") {

@@ -11,7 +11,7 @@ Biến điện thoại Android thành một màn điều khiển phụ cho máy 
 - **Mic và loa:** nút tắt/bật mic và tắt/bật tiếng nhanh.
 - **Nguồn:** khóa máy, ngủ, khởi động lại, tắt máy (có hỏi lại trước khi ngủ, khởi động lại hoặc tắt).
 - **Nhạc:** xem bài đang phát kèm ảnh bìa; phát/dừng, bài trước, bài sau.
-- **YouTube Music:** xem hàng chờ, mở playlist, tìm bài và chọn bài để phát trên máy tính.
+- **YouTube Music, YouTube, SoundCloud:** xem hàng chờ, mở playlist, tìm bài và chọn bài để phát trên máy tính; chỉnh âm lượng Chrome ngay trên màn phát nhạc.
 - **Đồng hồ StandBy:** tự hiện khi không dùng, có 3 kiểu (trắng, hồng, lật số).
 - **Bật máy tính từ xa:** khi điện thoại không thấy máy tính, hiện nút gửi Wake-on-LAN.
 - **Trợ lý giọng nói "Javit ơi":** gọi bằng giọng rồi ra lệnh tiếng Việt để bấm các nút trên app. Nhận dạng ngay trên điện thoại, không cần mạng, và chỉ nghe giọng chủ máy.
@@ -38,7 +38,7 @@ Biến điện thoại Android thành một màn điều khiển phụ cho máy 
 
 ## Cài đặt
 
-Cần: Windows 10/11, Python 3.13, điện thoại Android 8 trở lên, Chrome (nếu dùng YouTube Music).
+Cần: Windows 10/11, Python 3.13, điện thoại Android 8 trở lên, Chrome (nếu dùng YouTube Music, YouTube hoặc SoundCloud).
 
 **1. Chương trình trên máy tính**
 
@@ -60,11 +60,11 @@ cd android
 .\gradlew.bat installDebug
 ```
 
-**3. Extension YouTube Music (không bắt buộc)**
+**3. Extension Chrome (không bắt buộc)**
 
 1. Mở `chrome://extensions` trong Chrome, bật **Developer mode** ở góc trên bên phải.
 2. Bấm **Load unpacked** và chọn thư mục `chrome-extension`.
-3. Tải lại tab `music.youtube.com`.
+3. Tải lại các tab `music.youtube.com`, `youtube.com`, `soundcloud.com` đang mở.
 
 ## Hướng dẫn sử dụng
 
@@ -88,14 +88,14 @@ cd android
 - Chạm 1 lần để quay lại màn điều khiển.
 - Vuốt 2 ngón để đổi kiểu đồng hồ.
 
-**Đang phát (YouTube Music)**
+**Đang phát (YouTube Music, YouTube, SoundCloud)**
 
-Cần mở tab YouTube Music trong Chrome đã cài extension.
+Cần mở YouTube Music, YouTube hoặc SoundCloud trong Chrome đã cài extension. Mở nhiều trang cùng lúc thì điện thoại theo trang đang phát nhạc.
 
-- **Tiếp theo:** hàng chờ hiện tại, chạm một bài để phát.
-- **Playlist:** playlist trong thư viện của bạn, chạm để phát cả playlist.
-- **Tìm kiếm:** gõ tên bài, chạm kết quả để phát.
-- Kéo thanh thời gian để tua.
+- **Tiếp theo:** hàng chờ hiện tại, chạm một bài để phát. Trên YouTube là danh sách phát đang mở, hoặc các video "Tiếp theo"; trên SoundCloud là "Next up".
+- **Playlist:** playlist trong tài khoản của bạn (cần đăng nhập trên Chrome), chạm để phát cả playlist.
+- **Tìm kiếm:** gõ tên bài, chạm kết quả để phát. Tìm trên đúng trang đang phát. Chuyển sang tab khác là từ khóa cũ được xóa.
+- Kéo thanh thời gian để tua; thanh dưới nút phát chỉnh âm lượng riêng của Chrome.
 
 **Trợ lý giọng nói**
 

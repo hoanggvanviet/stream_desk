@@ -51,6 +51,7 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -82,7 +83,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.streamdesk.AppChannel
 import com.streamdesk.PcLink
+import com.streamdesk.sourceName
 import com.streamdesk.PlayStatus
 import com.streamdesk.Thumbs
 import com.streamdesk.Track
@@ -104,13 +107,24 @@ fun NowPlaying(link: PcLink, onClose: () -> Unit, modifier: Modifier = Modifier)
     val art by link.art.collectAsState()
     val ytm by link.ytm.collectAsState()
     val pos by link.ytmPos.collectAsState()
+    val mixer by link.mixer.collectAsState()
     var tab by rememberSaveable { mutableStateOf(Tab.Queue) }
+    val focus = LocalFocusManager.current
+    // Rời tab Tìm kiếm hoặc đóng màn này: bỏ từ khóa và kết quả cũ.
+    val selectTab: (Tab) -> Unit = { t ->
+        if (t != tab && tab == Tab.Search) link.clearSearch()
+        focus.clearFocus()
+        tab = t
+    }
+    DisposableEffect(Unit) { onDispose { link.clearSearch() } }
+    val chrome = mixer.apps.firstOrNull { it.name.contains("chrome", ignoreCase = true) }
 
     BoxWithConstraints(
         modifier
             .fillMaxSize()
             .background(Color(0xFF0C0C0E))
-            .pointerInput(Unit) { detectTapGestures { } }, // không cho chạm lọt xuống lưới phía sau
+            // Không cho chạm lọt xuống lưới phía sau; chạm chỗ trống thì ẩn bàn phím.
+            .pointerInput(Unit) { detectTapGestures { focus.clearFocus() } },
     ) {
         val screenW = maxWidth
         val landscape = maxWidth > maxHeight
@@ -120,12 +134,12 @@ fun NowPlaying(link: PcLink, onClose: () -> Unit, modifier: Modifier = Modifier)
         val artist = sys.artist.ifBlank { current?.artist ?: "" }
 
         val player: @Composable (Modifier) -> Unit = { m ->
-            PlayerPane(art, current?.thumb, title, artist, playing, if (ytm.available) pos else null, link, landscape, m)
+            PlayerPane(art, current?.thumb, title, artist, playing, if (ytm.available) pos else null, link, landscape, m, chrome)
         }
         val lists: @Composable (Modifier) -> Unit = { m ->
             Column(m) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Tabs(tab, { tab = it }, Modifier.weight(1f))
+                    Tabs(tab, selectTab, Modifier.weight(1f))
                     Spacer(Modifier.width(10.dp))
                     CloseButton(onClose)
                 }
@@ -133,8 +147,8 @@ fun NowPlaying(link: PcLink, onClose: () -> Unit, modifier: Modifier = Modifier)
                 Crossfade(tab, animationSpec = tween(220), label = "tab", modifier = Modifier.weight(1f)) { t ->
                     when (t) {
                         Tab.Queue -> QueueList(ytm.available, ytm.items, ytm.current, playing, link)
-                        Tab.Playlists -> PlaylistList(ytm.available, ytm.playlists, link)
-                        Tab.Search -> SearchPane(ytm.available, link)
+                        Tab.Playlists -> PlaylistList(ytm.available, ytm.source, ytm.playlists, link)
+                        Tab.Search -> SearchPane(ytm.available, ytm.source, link)
                     }
                 }
             }
@@ -167,6 +181,7 @@ private fun PlayerPane(
     link: PcLink,
     landscape: Boolean,
     modifier: Modifier,
+    chrome: AppChannel?,
 ) {
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
         val artScale by animateFloatAsState(if (playing) 1f else 0.86f, Ios.bouncy(), label = "art")
@@ -207,6 +222,73 @@ private fun PlayerPane(
             }
             Key(54.dp, { link.media("next") }) { Svg(NextSvg, Ios.Label, Modifier.size(34.dp)) }
         }
+        if (chrome != null) {
+            Spacer(Modifier.height(4.dp))
+            VolumeBar(chrome, link)
+        }
+    }
+}
+
+/** Âm lượng riêng của Chrome trên máy tính (giống ô Google Chrome trong bảng âm lượng). */
+@Composable
+private fun VolumeBar(app: AppChannel, link: PcLink) {
+    var dragging by remember { mutableStateOf(false) }
+    var local by remember { mutableFloatStateOf(app.volume) }
+    val value = if (dragging) local else app.volume
+    val h by animateDpAsState(if (dragging) 12.dp else 6.dp, Ios.bouncy(), label = "vol-h")
+    val haptic = LocalHapticFeedback.current
+    fun set(v: Float) {
+        val c = v.coerceIn(0f, 1f)
+        if ((c == 0f || c == 1f) && c != local) haptic.performHapticFeedback(HapticFeedbackType.SegmentTick)
+        local = c
+        link.setAppVolume(app.id, c)
+    }
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Box(
+            Modifier.size(28.dp).clip(CircleShape).clickable { link.setAppMuted(app.id, !app.muted) },
+            contentAlignment = Alignment.Center,
+        ) { Svg(if (app.muted || value == 0f) MuteSvg else VoiceSvg, if (app.muted) Ios.Red else Ios.Secondary, Modifier.size(16.dp)) }
+        Spacer(Modifier.width(6.dp))
+        Box(
+            Modifier
+                .weight(1f)
+                .height(28.dp)
+                .pointerInput(app.id) {
+                    detectHorizontalDragGestures(
+                        onDragStart = { o ->
+                            local = app.volume
+                            dragging = true
+                            set(o.x / size.width)
+                        },
+                        onDragEnd = { dragging = false },
+                        onDragCancel = { dragging = false },
+                    ) { c, dx ->
+                        c.consume()
+                        set(local + dx / size.width)
+                    }
+                }
+                .pointerInput(app.id) { detectTapGestures { o -> set(o.x / size.width) } },
+            contentAlignment = Alignment.CenterStart,
+        ) {
+            Box(Modifier.fillMaxWidth().height(h).clip(CircleShape).background(Color.White.copy(alpha = 0.22f))) {
+                Box(
+                    Modifier
+                        .fillMaxWidth(value)
+                        .fillMaxHeight()
+                        .background(if (app.muted) Color.White.copy(alpha = 0.35f) else if (dragging) Color.White else Color.White.copy(alpha = 0.8f)),
+                )
+            }
+        }
+        Spacer(Modifier.width(6.dp))
+        Text(
+            "${(value * 100).roundToInt()}%",
+            color = Ios.Tertiary,
+            fontSize = 12.sp,
+            fontFamily = Rounded,
+            fontWeight = FontWeight.Bold,
+            textAlign = TextAlign.End,
+            modifier = Modifier.width(36.dp),
+        )
     }
 }
 
@@ -338,7 +420,7 @@ private fun Hint(text: String) {
     }
 }
 
-private const val NEED_EXT = "Mở YouTube Music trên Chrome của máy tính (đã cài extension StreamDesk) để xem hàng chờ và chọn bài."
+private const val NEED_EXT = "Mở YouTube Music, YouTube hoặc SoundCloud trên Chrome của máy tính (đã cài extension StreamDesk) để xem hàng chờ và chọn bài."
 
 @Composable
 private fun QueueList(available: Boolean, items: List<Track>, current: Int, playing: Boolean, link: PcLink) {
@@ -365,9 +447,14 @@ private fun ScrollToCurrent(state: LazyListState, current: Int, firstVid: String
 }
 
 @Composable
-private fun PlaylistList(available: Boolean, playlists: List<com.streamdesk.Playlist>, link: PcLink) {
+private fun PlaylistList(available: Boolean, source: String, playlists: List<com.streamdesk.Playlist>, link: PcLink) {
     if (!available) return Hint(NEED_EXT)
-    if (playlists.isEmpty()) return Hint("Chưa thấy playlist. Đăng nhập YouTube Music trên Chrome và mở thanh bên trái để playlist hiện ra.")
+    if (playlists.isEmpty()) {
+        return Hint(
+            if (source == "ytm") "Chưa thấy playlist. Đăng nhập YouTube Music trên Chrome và mở thanh bên trái để playlist hiện ra."
+            else "Chưa thấy playlist. Đăng nhập ${sourceName(source)} trên Chrome để playlist của bạn hiện ra.",
+        )
+    }
     val haptic = LocalHapticFeedback.current
     LazyColumn(contentPadding = PaddingValues(bottom = 12.dp)) {
         itemsIndexed(playlists, key = { _, p -> p.id }) { _, p ->
@@ -398,7 +485,7 @@ private fun PlaylistList(available: Boolean, playlists: List<com.streamdesk.Play
 }
 
 @Composable
-private fun SearchPane(available: Boolean, link: PcLink) {
+private fun SearchPane(available: Boolean, source: String, link: PcLink) {
     val results by link.results.collectAsState()
     var query by rememberSaveable { mutableStateOf(results.q) }
     val focus = LocalFocusManager.current
@@ -411,7 +498,7 @@ private fun SearchPane(available: Boolean, link: PcLink) {
             Svg(SearchSvg, Ios.Secondary, Modifier.size(20.dp))
             Spacer(Modifier.width(8.dp))
             Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
-                if (query.isEmpty()) Text("Bài hát, nghệ sĩ…", color = Ios.Tertiary, fontSize = 16.sp)
+                if (query.isEmpty()) Text("Tìm trên ${sourceName(source)}…", color = Ios.Tertiary, fontSize = 16.sp)
                 BasicTextField(
                     value = query,
                     onValueChange = { query = it },
@@ -428,7 +515,10 @@ private fun SearchPane(available: Boolean, link: PcLink) {
             }
             if (query.isNotEmpty()) {
                 Box(
-                    Modifier.size(22.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.25f)).clickable { query = "" },
+                    Modifier.size(22.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.25f)).clickable {
+                        query = ""
+                        link.clearSearch()
+                    },
                     contentAlignment = Alignment.Center,
                 ) { Svg(CloseSvg, Color.Black.copy(alpha = 0.7f), Modifier.size(13.dp)) }
             }
@@ -436,7 +526,10 @@ private fun SearchPane(available: Boolean, link: PcLink) {
         Spacer(Modifier.height(8.dp))
         when {
             results.loading -> Hint("Đang tìm…")
-            results.error -> Hint("Không tìm được. Kiểm tra mạng của máy tính rồi thử lại.")
+            results.error -> Hint(
+                if (source == "ytm") "Không tìm được. Kiểm tra mạng của máy tính rồi thử lại."
+                else "Không tìm được. Thử tải lại trang ${sourceName(source)} trên Chrome rồi tìm lại.",
+            )
             results.q.isNotEmpty() && results.items.isEmpty() -> Hint("Không có kết quả cho \"${results.q}\".")
             results.items.isEmpty() -> Hint(if (available) "Gõ tên bài hoặc nghệ sĩ rồi bấm tìm trên bàn phím." else NEED_EXT)
             else -> LazyColumn(contentPadding = PaddingValues(bottom = 12.dp)) {

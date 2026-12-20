@@ -1,7 +1,7 @@
 // Chạy trong ngữ cảnh của trang YouTube Music: đọc hàng chờ, playlist, vị trí phát
 // và thực hiện lệnh chọn bài mà không tải lại trang (nhạc không bị ngắt).
 (() => {
-  const send = (msg) => window.postMessage({ source: "streamdesk-page", msg }, location.origin);
+  const send = (msg) => window.postMessage({ source: "streamdesk-page", msg: { ...msg, source: "ytm" } }, location.origin);
   const text = (t) => (t?.runs || []).map((r) => r.text).join("") || t?.simpleText || "";
   const thumb = (t) => {
     const list = t?.thumbnails || t?.musicThumbnailRenderer?.thumbnail?.thumbnails || [];

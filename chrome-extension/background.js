@@ -1,54 +1,79 @@
 // Giữ một kết nối WebSocket tới server StreamDesk trên máy (cổng 8765, đường dẫn /ytm)
-// khi có ít nhất một tab YouTube Music đang mở, và chuyển tin qua lại với tab đó.
+// khi có ít nhất một tab YouTube Music / YouTube / SoundCloud đang mở.
+// Nhiều tab cùng mở: chỉ tab đang phát (hoặc vừa phát gần nhất) được gửi lên điện thoại
+// và nhận lệnh chọn bài.
 
 const URL = "ws://127.0.0.1:8765/ytm";
-const ports = new Set();
-const last = {}; // tin gần nhất theo loại, gửi lại khi kết nối lại
+const tabs = new Map(); // port -> { last: {loại tin: chuỗi JSON}, playedAt }
+let active = null;
 let ws = null;
 let retry = null;
 
+const isOpen = () => ws && ws.readyState === WebSocket.OPEN;
+
+function sendState(port) {
+  const t = tabs.get(port);
+  if (!t || !isOpen()) return;
+  for (const s of Object.values(t.last)) ws.send(s);
+}
+
+/** Chọn tab đang phát gần nhất; không tab nào phát thì giữ tab cũ (hoặc tab mở sau cùng). */
+function pickActive() {
+  let best = null;
+  for (const [port, t] of tabs) {
+    if (!best || t.playedAt > tabs.get(best).playedAt) best = port;
+  }
+  if (active && tabs.has(active) && tabs.get(active).playedAt >= (tabs.get(best)?.playedAt ?? 0)) return;
+  if (best !== active) {
+    active = best;
+    sendState(active);
+  }
+}
+
 function connect() {
-  if (ws || ports.size === 0) return;
+  if (ws || tabs.size === 0) return;
   clearTimeout(retry);
   ws = new WebSocket(URL);
-  ws.onopen = () => {
-    for (const s of Object.values(last)) ws.send(s);
-  };
+  ws.onopen = () => sendState(active);
   ws.onmessage = (e) => {
     let m;
     try { m = JSON.parse(e.data); } catch { return; }
-    if (m.type === "ytm_cmd") {
-      // Gửi cho tab mới nhất (tab đang dùng để nghe).
-      const p = [...ports].pop();
-      if (p) p.postMessage(m);
-    }
+    if (m.type === "ytm_cmd" && active) active.postMessage(m);
   };
   ws.onclose = () => {
     ws = null;
-    if (ports.size) retry = setTimeout(connect, 3000);
+    if (tabs.size) retry = setTimeout(connect, 3000);
   };
   ws.onerror = () => {};
 }
 
 chrome.runtime.onConnect.addListener((port) => {
   if (port.name !== "ytm") return;
-  ports.add(port);
+  tabs.set(port, { last: {}, playedAt: 0 });
+  if (!active) active = port;
   port.onMessage.addListener((m) => {
+    const t = tabs.get(port);
+    if (!t) return;
     const s = JSON.stringify(m);
-    last[m.type] = s;
-    if (ws && ws.readyState === WebSocket.OPEN) ws.send(s);
+    if (m.type !== "ytm_results") t.last[m.type] = s;
+    if (m.type === "ytm_pos" && !m.paused) {
+      t.playedAt = Date.now();
+      if (port !== active) pickActive();
+    }
+    if (port === active && isOpen()) ws.send(s);
   });
   port.onDisconnect.addListener(() => {
-    ports.delete(port);
-    if (ports.size === 0) {
-      for (const k of Object.keys(last)) delete last[k];
-      if (ws) ws.close();
+    tabs.delete(port);
+    if (port === active) {
+      active = null;
+      pickActive();
     }
+    if (tabs.size === 0 && ws) ws.close();
   });
   connect();
 });
 
 // Tin nhắn đều đặn giữ service worker không bị Chrome tắt khi đang kết nối.
 setInterval(() => {
-  if (ws && ws.readyState === WebSocket.OPEN) ws.send('{"type":"ping"}');
+  if (isOpen()) ws.send('{"type":"ping"}');
 }, 20000);

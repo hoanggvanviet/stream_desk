@@ -33,6 +33,7 @@ class StreamDeskServer:
         self.ytm: ServerConnection | None = None
         self.ytm_queue: str = YTM_OFF
         self.ytm_pos: str | None = None
+        self.ytm_source = "ytm"  # nguồn đang phát qua extension: ytm / yt / sc
 
     def _hello(self) -> str:
         info = net.lan_info()
@@ -118,7 +119,14 @@ class StreamDeskServer:
                     pass
             return
         elif kind == "ytm_search" and isinstance(msg.get("q"), str):
-            asyncio.create_task(self._search(ws, msg["q"]))
+            if self.ytm is not None and self.ytm_source != "ytm":
+                # YouTube / SoundCloud: trang trong Chrome tự tìm (dùng đúng tài khoản, đúng khu vực).
+                try:
+                    await self.ytm.send(json.dumps({"type": "ytm_cmd", "action": "search", "q": msg["q"]}))
+                except ConnectionClosed:
+                    await ws.send(json.dumps({"type": "ytm_results", "q": msg["q"], "items": [], "error": True}))
+            else:
+                asyncio.create_task(self._search(ws, msg["q"]))
             return
         elif kind == "ping":
             return
@@ -127,7 +135,7 @@ class StreamDeskServer:
     # ------------------------------------------------------------ YouTube Music
 
     async def ytm_handler(self, ws: ServerConnection) -> None:
-        log.info("Extension YouTube Music đã nối")
+        log.info("Extension StreamDesk (Chrome) đã nối")
         old, self.ytm = self.ytm, ws
         if old is not None:
             await old.close()
@@ -138,10 +146,16 @@ class StreamDeskServer:
                 except (TypeError, ValueError):
                     continue
                 if msg.get("type") == "ytm_queue":
+                    src = msg.get("source") or "ytm"
+                    if src != self.ytm_source:
+                        log.info("Nguồn nhạc trên Chrome: %s", src)
+                        self.ytm_source = src
                     self.ytm_queue = raw
                     broadcast(self.clients, raw)
                 elif msg.get("type") == "ytm_pos":
                     self.ytm_pos = raw
+                    broadcast(self.clients, raw)
+                elif msg.get("type") == "ytm_results":
                     broadcast(self.clients, raw)
         except ConnectionClosed:
             pass
@@ -150,8 +164,9 @@ class StreamDeskServer:
                 self.ytm = None
                 self.ytm_queue = YTM_OFF
                 self.ytm_pos = None
+                self.ytm_source = "ytm"
                 broadcast(self.clients, YTM_OFF)
-                log.info("Extension YouTube Music đã ngắt")
+                log.info("Extension StreamDesk (Chrome) đã ngắt")
 
     async def _search(self, ws: ServerConnection, q: str) -> None:
         try:
