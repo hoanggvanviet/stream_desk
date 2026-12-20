@@ -42,13 +42,13 @@ fun FocusHint(modifier: Modifier = Modifier) {
         Row(
             Modifier
                 .padding(top = 8.dp)
-                .glass(CircleShape, Color(0xE61C1C1E))
+                .lightGlass(CircleShape, Lt.Sheet)
                 .padding(start = 16.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Svg(MoonSvg, Color(0xFFBF5AF2), Modifier.size(18.dp))
             Spacer(Modifier.width(10.dp))
-            Text("Chặn thông báo khi mở app", color = Ios.Label, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+            Text("Chặn thông báo khi mở app", color = Lt.Label, fontSize = 14.sp, fontWeight = FontWeight.Medium)
             Spacer(Modifier.width(12.dp))
             Box(
                 Modifier
@@ -61,7 +61,7 @@ fun FocusHint(modifier: Modifier = Modifier) {
             Box(
                 Modifier.size(30.dp).clip(CircleShape).clickable { Focus.dismissHint(context) },
                 contentAlignment = Alignment.Center,
-            ) { Svg(CloseSvg, Ios.Secondary, Modifier.size(14.dp)) }
+            ) { Svg(CloseSvg, Lt.Secondary, Modifier.size(14.dp)) }
         }
     }
 }

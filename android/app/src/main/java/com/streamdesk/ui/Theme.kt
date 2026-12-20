@@ -52,6 +52,34 @@ object Ios {
     fun <T> smooth() = spring<T>(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMediumLow)
 }
 
+/** Màu cho giao diện sáng (màn điều khiển), giống Control Center iOS ở chế độ sáng. */
+object Lt {
+    val Label = Color(0xFF000000)
+    val Secondary = Color(0x993C3C43)
+    val Tertiary = Color(0x4D3C3C43)
+    val Module = Color(0x8CFFFFFF)   // khối lớn: trắng đục
+    val Button = Color(0x14000000)   // nút tròn khi tắt: xám nhạt
+    val Track = Color(0x24000000)    // rãnh thanh trượt
+    val Sheet = Color(0xF7F7F7FA)    // bảng nổi, hộp hỏi lại
+    val Divider = Color(0x29000000)
+    val Scrim = Color(0x40000000)
+    val Blue = Color(0xFF007AFF)
+}
+
+/** Lớp kính sáng: nền trắng đục, viền trắng phía trên, viền xám rất nhạt phía dưới để tách khỏi nền. */
+fun Modifier.lightGlass(shape: Shape, tint: Color = Lt.Module): Modifier = this
+    .clip(shape)
+    .background(tint)
+    .border(
+        1.dp,
+        Brush.verticalGradient(
+            0f to Color.White.copy(alpha = 0.95f),
+            0.6f to Color.White.copy(alpha = 0.35f),
+            1f to Color.Black.copy(alpha = 0.06f),
+        ),
+        shape,
+    )
+
 /**
  * Lớp "kính" kiểu Liquid Glass: nền trắng trong suốt, viền sáng phía trên mờ dần xuống dưới,
  * và một vệt sáng ở mép trên.
@@ -86,7 +114,7 @@ fun Wallpaper(modifier: Modifier = Modifier, content: @Composable BoxScope.() ->
     Box(
         modifier
             .fillMaxSize()
-            .background(Color.Black)
+            .background(Color(0xFFEDEEF3))
             .drawBehind {
                 val w = size.width
                 val h = size.height
@@ -95,9 +123,9 @@ fun Wallpaper(modifier: Modifier = Modifier, content: @Composable BoxScope.() ->
                     radius = r,
                     center = Offset(x, y),
                 )
-                blob(w * (0.15f + 0.10f * t), h * (0.20f + 0.10f * t), maxOf(w, h) * 0.55f, Color(0x66B0306A))
-                blob(w * (0.90f - 0.12f * t), h * (0.85f - 0.08f * t), maxOf(w, h) * 0.60f, Color(0x555B2A86))
-                blob(w * (0.55f + 0.08f * t), h * (0.55f - 0.12f * t), maxOf(w, h) * 0.35f, Color(0x33E0457B))
+                blob(w * (0.15f + 0.10f * t), h * (0.20f + 0.10f * t), maxOf(w, h) * 0.55f, Color(0x80B9D4FF))
+                blob(w * (0.90f - 0.12f * t), h * (0.85f - 0.08f * t), maxOf(w, h) * 0.60f, Color(0x66D6CCFF))
+                blob(w * (0.55f + 0.08f * t), h * (0.55f - 0.12f * t), maxOf(w, h) * 0.35f, Color(0xCCFFFFFF))
             },
         content = content,
     )

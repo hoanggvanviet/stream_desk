@@ -94,7 +94,7 @@ fun VoiceOverlay(ui: VoiceUi, modifier: Modifier = Modifier) {
             Row(
                 Modifier
                     .widthIn(max = 560.dp)
-                    .glass(RoundedCornerShape(50), Color(0xF02C2C2E))
+                    .lightGlass(RoundedCornerShape(50), Lt.Sheet)
                     .padding(horizontal = 18.dp, vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -104,7 +104,7 @@ fun VoiceOverlay(ui: VoiceUi, modifier: Modifier = Modifier) {
                 AnimatedContent(ui.text, transitionSpec = { fadeIn(tween(150)) togetherWith fadeOut(tween(100)) }, label = "voice-text") { t ->
                     Text(
                         t,
-                        color = Ios.Label,
+                        color = Lt.Label,
                         fontSize = 17.sp,
                         fontWeight = FontWeight.Medium,
                         maxLines = 1,

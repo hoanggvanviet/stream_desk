@@ -75,7 +75,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-private val IosBlue = Color(0xFF0A84FF)
+private val IosBlue = Color(0xFF007AFF)
 private val SunYellow = Color(0xFFFFCC00)
 
 /** Kích thước chữ tỉ lệ theo ô lưới, để lưới trông giống nhau ở mọi màn hình. */
@@ -160,7 +160,7 @@ fun MixerScreen(state: LinkState.Connected, mixer: Mixer, icons: Map<String, Ima
                 u = u,
                 modifier = Modifier.cell(sliderCol, sliderRow, 1, sliderH),
             ) { onLight ->
-                Svg(if (mixer.masterMuted) MuteSvg else VolumeSvg, if (onLight) IosBlue else Ios.Label, Modifier.size(u * 0.3f))
+                Svg(if (mixer.masterMuted) MuteSvg else VolumeSvg, if (onLight) IosBlue else Lt.Label, Modifier.size(u * 0.3f))
             }
             SyncedSlider(
                 key = "brightness",
@@ -172,7 +172,7 @@ fun MixerScreen(state: LinkState.Connected, mixer: Mixer, icons: Map<String, Ima
                 u = u,
                 modifier = Modifier.cell(sliderCol + 1, sliderRow, 1, sliderH),
             ) { onLight ->
-                Svg(SunSvg, if (onLight) SunYellow else Ios.Label, Modifier.size(u * 0.32f))
+                Svg(SunSvg, if (onLight) SunYellow else Lt.Label, Modifier.size(u * 0.32f))
             }
 
             CcButton(
@@ -181,14 +181,14 @@ fun MixerScreen(state: LinkState.Connected, mixer: Mixer, icons: Map<String, Ima
                 onClick = { link.setMicMuted(!mixer.micMuted) },
                 modifier = Modifier.cell(0, 2),
             ) { on ->
-                if (on) Svg(MicOffSvg, Ios.Red, Modifier.size(u * 0.4f)) else Svg(MicSvg, Ios.Label, Modifier.size(u * 0.4f))
+                if (on) Svg(MicOffSvg, Ios.Red, Modifier.size(u * 0.4f)) else Svg(MicSvg, Lt.Label, Modifier.size(u * 0.4f))
             }
             CcButton(
                 on = mixer.masterMuted,
                 onClick = { link.setMasterMuted(!mixer.masterMuted) },
                 modifier = Modifier.cell(1, 2),
             ) { on ->
-                if (on) Svg(MuteSvg, Ios.Red, Modifier.size(u * 0.4f)) else Svg(VoiceSvg, Ios.Label, Modifier.size(u * 0.36f))
+                if (on) Svg(MuteSvg, Ios.Red, Modifier.size(u * 0.4f)) else Svg(VoiceSvg, Lt.Label, Modifier.size(u * 0.36f))
             }
             AppsPill(
                 apps = mixer.apps,
@@ -259,7 +259,7 @@ private fun Scrim(onClick: () -> Unit) {
     Box(
         Modifier
             .fillMaxSize()
-            .background(Color.Black.copy(alpha = 0.72f))
+            .background(Lt.Scrim)
             .clickable(remember { MutableInteractionSource() }, indication = null, onClick = onClick),
     )
 }
@@ -326,7 +326,7 @@ private fun CcButton(
                 scaleY = scale
                 alpha = if (enabled) 1f else 0.4f
             }
-            .glass(CircleShape, Color.White.copy(alpha = 0.14f))
+            .lightGlass(CircleShape, Lt.Button)
             .clickable(interaction, indication = null, enabled = enabled) {
                 haptic.performHapticFeedback(if (on) HapticFeedbackType.ToggleOff else HapticFeedbackType.ToggleOn)
                 onClick()
@@ -371,7 +371,7 @@ private fun PowerBlock(u: Dp, gap: Dp, link: PcLink, onAsk: (PowerAction) -> Uni
         }
     }
     Column(
-        modifier.glass(RoundedCornerShape(u * 0.42f)).padding(p),
+        modifier.lightGlass(RoundedCornerShape(u * 0.42f)).padding(p),
         verticalArrangement = Arrangement.spacedBy(p),
     ) {
         Row(horizontalArrangement = Arrangement.spacedBy(p)) {
@@ -383,17 +383,17 @@ private fun PowerBlock(u: Dp, gap: Dp, link: PcLink, onAsk: (PowerAction) -> Uni
                     locked = true
                 },
                 modifier = Modifier.size(d),
-            ) { on -> Svg(LockSvg, if (on) Ios.SymbolOnLight else Ios.Label, Modifier.size(d * 0.4f)) }
+            ) { on -> Svg(LockSvg, if (on) Ios.SymbolOnLight else Lt.Label, Modifier.size(d * 0.4f)) }
             CcButton(false, { onAsk(PowerAction.Sleep) }, Modifier.size(d)) {
-                Svg(MoonSvg, Ios.Label, Modifier.size(d * 0.4f))
+                Svg(MoonSvg, Lt.Label, Modifier.size(d * 0.4f))
             }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(p)) {
             CcButton(false, { onAsk(PowerAction.Restart) }, Modifier.size(d)) {
-                Svg(RestartSvg, Ios.Label, Modifier.size(d * 0.42f))
+                Svg(RestartSvg, Lt.Label, Modifier.size(d * 0.42f))
             }
             CcButton(false, { onAsk(PowerAction.Shutdown) }, Modifier.size(d)) {
-                Svg(PowerSvg, Ios.Label, Modifier.size(d * 0.4f))
+                Svg(PowerSvg, Lt.Label, Modifier.size(d * 0.4f))
             }
         }
     }
@@ -414,7 +414,7 @@ private fun MediaBlock(sys: SystemState, art: ImageBitmap?, u: Dp, link: PcLink,
                 scaleX = scale
                 scaleY = scale
             }
-            .glass(RoundedCornerShape(u * 0.42f))
+            .lightGlass(RoundedCornerShape(u * 0.42f))
             .clickable(interaction, indication = null) {
                 haptic.performHapticFeedback(HapticFeedbackType.ContextClick)
                 onOpen()
@@ -433,16 +433,16 @@ private fun MediaBlock(sys: SystemState, art: ImageBitmap?, u: Dp, link: PcLink,
                     )
                 } else {
                     Box(
-                        Modifier.size(u * 0.62f).clip(shape).background(Color.White.copy(alpha = 0.12f)),
+                        Modifier.size(u * 0.62f).clip(shape).background(Lt.Button),
                         contentAlignment = Alignment.Center,
-                    ) { Svg(NoteSvg, Color.White.copy(alpha = 0.45f), Modifier.size(u * 0.28f)) }
+                    ) { Svg(NoteSvg, Lt.Tertiary, Modifier.size(u * 0.28f)) }
                 }
             }
             Spacer(Modifier.weight(1f))
             if (sys.app.isNotBlank()) {
                 Text(
                     sys.app.replaceFirstChar { it.uppercase() },
-                    color = Ios.Tertiary,
+                    color = Lt.Tertiary,
                     fontSize = (u * 0.11f).asSp(),
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
@@ -452,7 +452,7 @@ private fun MediaBlock(sys: SystemState, art: ImageBitmap?, u: Dp, link: PcLink,
         Spacer(Modifier.weight(1f))
         Text(
             if (none) "Không phát" else sys.title,
-            color = Ios.Label,
+            color = Lt.Label,
             fontSize = (u * 0.155f).asSp(),
             fontWeight = FontWeight.SemiBold,
             maxLines = 1,
@@ -461,7 +461,7 @@ private fun MediaBlock(sys: SystemState, art: ImageBitmap?, u: Dp, link: PcLink,
         if (!none && sys.artist.isNotBlank()) {
             Text(
                 sys.artist,
-                color = Ios.Secondary,
+                color = Lt.Secondary,
                 fontSize = (u * 0.125f).asSp(),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -473,7 +473,7 @@ private fun MediaBlock(sys: SystemState, art: ImageBitmap?, u: Dp, link: PcLink,
             horizontalArrangement = Arrangement.SpaceEvenly,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            MediaKey(u * 0.5f, { link.media("prev") }) { Svg(PrevSvg, Ios.Label, Modifier.size(u * 0.3f)) }
+            MediaKey(u * 0.5f, { link.media("prev") }) { Svg(PrevSvg, Lt.Label, Modifier.size(u * 0.3f)) }
             MediaKey(u * 0.56f, { link.media("play_pause") }) {
                 AnimatedContent(
                     targetState = playing,
@@ -482,9 +482,9 @@ private fun MediaBlock(sys: SystemState, art: ImageBitmap?, u: Dp, link: PcLink,
                             (scaleOut(targetScale = 0.5f) + fadeOut())
                     },
                     label = "play",
-                ) { p -> Svg(if (p) PauseSvg else PlaySvg, Ios.Label, Modifier.size(u * 0.36f)) }
+                ) { p -> Svg(if (p) PauseSvg else PlaySvg, Lt.Label, Modifier.size(u * 0.36f)) }
             }
-            MediaKey(u * 0.5f, { link.media("next") }) { Svg(NextSvg, Ios.Label, Modifier.size(u * 0.3f)) }
+            MediaKey(u * 0.5f, { link.media("next") }) { Svg(NextSvg, Lt.Label, Modifier.size(u * 0.3f)) }
         }
     }
 }
@@ -505,7 +505,7 @@ private fun MediaKey(size: Dp, onClick: () -> Unit, content: @Composable () -> U
                 scaleY = scale
             }
             .clip(CircleShape)
-            .background(Color.White.copy(alpha = 0.18f * halo))
+            .background(Color.Black.copy(alpha = 0.08f * halo))
             .clickable(interaction, indication = null) {
                 haptic.performHapticFeedback(HapticFeedbackType.ContextClick)
                 onClick()
@@ -527,7 +527,7 @@ private fun AppsPill(apps: List<AppChannel>, icons: Map<String, ImageBitmap>, u:
                 scaleX = scale
                 scaleY = scale
             }
-            .glass(RoundedCornerShape(50))
+            .lightGlass(RoundedCornerShape(50))
             .clickable(interaction, indication = null) {
                 haptic.performHapticFeedback(HapticFeedbackType.ContextClick)
                 onClick()
@@ -558,16 +558,16 @@ private fun AppsPill(apps: List<AppChannel>, icons: Map<String, ImageBitmap>, u:
         }
         Spacer(Modifier.width(u * 0.14f))
         Column(Modifier.weight(1f)) {
-            Text("Ứng dụng", color = Ios.Label, fontSize = (u * 0.15f).asSp(), fontWeight = FontWeight.SemiBold, maxLines = 1)
+            Text("Ứng dụng", color = Lt.Label, fontSize = (u * 0.15f).asSp(), fontWeight = FontWeight.SemiBold, maxLines = 1)
             Text(
                 if (apps.isEmpty()) "Chưa có âm thanh" else apps.joinToString(", ") { it.name },
-                color = Ios.Secondary,
+                color = Lt.Secondary,
                 fontSize = (u * 0.115f).asSp(),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
         }
-        Svg(UpDownSvg, Ios.Secondary, Modifier.size(u * 0.22f))
+        Svg(UpDownSvg, Lt.Secondary, Modifier.size(u * 0.22f))
     }
 }
 
@@ -576,20 +576,20 @@ private fun AppsPill(apps: List<AppChannel>, icons: Map<String, ImageBitmap>, u:
 private fun AppPanel(mixer: Mixer, icons: Map<String, ImageBitmap>, link: PcLink, onClose: () -> Unit, modifier: Modifier) {
     Column(
         modifier
-            .glass(RoundedCornerShape(36.dp), tint = Color(0xF01C1C1E))
+            .lightGlass(RoundedCornerShape(36.dp), Lt.Sheet)
             .clickable(remember { MutableInteractionSource() }, indication = null) {} // chặn chạm lọt xuống nền
             .padding(start = 14.dp, end = 14.dp, top = 12.dp, bottom = 14.dp),
     ) {
         Row(Modifier.padding(start = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("Âm lượng", color = Ios.Label, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+            Text("Âm lượng", color = Lt.Label, fontSize = 18.sp, fontWeight = FontWeight.Bold)
             Spacer(Modifier.weight(1f).widthIn(min = 24.dp))
             Box(
                 Modifier
                     .size(32.dp)
-                    .glass(CircleShape, Color.White.copy(alpha = 0.14f))
+                    .lightGlass(CircleShape, Lt.Button)
                     .clickable(onClick = onClose),
                 contentAlignment = Alignment.Center,
-            ) { Svg(CloseSvg, Ios.Secondary, Modifier.size(16.dp)) }
+            ) { Svg(CloseSvg, Lt.Secondary, Modifier.size(16.dp)) }
         }
         Spacer(Modifier.height(8.dp))
         LazyRow(Modifier.weight(1f).heightIn(min = 120.dp)) {
@@ -630,21 +630,21 @@ private fun PowerAlert(action: PowerAction, onCancel: () -> Unit, onConfirm: () 
     Column(
         modifier
             .width(290.dp)
-            .glass(RoundedCornerShape(24.dp), tint = Color(0xF52C2C2E))
+            .lightGlass(RoundedCornerShape(24.dp), Lt.Sheet)
             .clickable(remember { MutableInteractionSource() }, indication = null) {},
     ) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 18.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(action.title, color = Ios.Label, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
+            Text(action.title, color = Lt.Label, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
             Spacer(Modifier.height(4.dp))
-            Text(action.message, color = Ios.Secondary, fontSize = 13.sp, textAlign = TextAlign.Center)
+            Text(action.message, color = Lt.Secondary, fontSize = 13.sp, textAlign = TextAlign.Center)
         }
-        Box(Modifier.fillMaxWidth().height(0.5.dp).background(Color.White.copy(alpha = 0.18f)))
+        Box(Modifier.fillMaxWidth().height(0.5.dp).background(Lt.Divider))
         Row(Modifier.fillMaxWidth().height(48.dp)) {
             Box(
                 Modifier.weight(1f).fillMaxHeight().clickable(onClick = onCancel),
                 contentAlignment = Alignment.Center,
             ) { Text("Hủy", color = IosBlue, fontSize = 17.sp) }
-            Box(Modifier.width(0.5.dp).fillMaxHeight().background(Color.White.copy(alpha = 0.18f)))
+            Box(Modifier.width(0.5.dp).fillMaxHeight().background(Lt.Divider))
             Box(
                 Modifier.weight(1f).fillMaxHeight().clickable {
                     haptic.performHapticFeedback(HapticFeedbackType.Confirm)

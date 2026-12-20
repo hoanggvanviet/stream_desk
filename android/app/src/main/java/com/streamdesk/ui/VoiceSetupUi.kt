@@ -60,13 +60,13 @@ fun VoiceSetupUi(setup: VoiceSetup, voice: VoiceAssistant, modifier: Modifier = 
             Row(
                 Modifier
                     .padding(top = 8.dp)
-                    .glass(CircleShape, Color(0xE61C1C1E))
+                    .lightGlass(CircleShape, Lt.Sheet)
                     .padding(start = 16.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Svg(MicSvg, Color(0xFFBF5AF2), Modifier.size(18.dp))
                 Spacer(Modifier.width(10.dp))
-                Text("Trợ lý chưa biết giọng bạn", color = Ios.Label, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                Text("Trợ lý chưa biết giọng bạn", color = Lt.Label, fontSize = 14.sp, fontWeight = FontWeight.Medium)
                 Spacer(Modifier.width(12.dp))
                 Box(
                     Modifier
@@ -82,7 +82,7 @@ fun VoiceSetupUi(setup: VoiceSetup, voice: VoiceAssistant, modifier: Modifier = 
             Box(
                 Modifier
                     .fillMaxSize()
-                    .background(Color.Black.copy(alpha = 0.72f))
+                    .background(Lt.Scrim)
                     .pointerInput(Unit) { detectTapGestures { } },
                 contentAlignment = Alignment.Center,
             ) {
@@ -91,17 +91,17 @@ fun VoiceSetupUi(setup: VoiceSetup, voice: VoiceAssistant, modifier: Modifier = 
                         .animateEnterExit(enter = scaleIn(Ios.bouncy(), 0.85f), exit = scaleOut(tween(200), 0.95f))
                         .padding(horizontal = 24.dp)
                         .widthIn(max = 380.dp)
-                        .glass(RoundedCornerShape(28.dp), Color(0xF52C2C2E))
+                        .lightGlass(RoundedCornerShape(28.dp), Lt.Sheet)
                         .padding(horizontal = 24.dp, vertical = 22.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     ListeningOrb(Modifier.size(56.dp))
                     Spacer(Modifier.height(14.dp))
-                    Text("Cài đặt giọng", color = Ios.Label, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
+                    Text("Cài đặt giọng", color = Lt.Label, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
                     Spacer(Modifier.height(6.dp))
                     Text(
                         "Nói \"Javit ơi\" ${setup.total} lần,\nmỗi lần nghỉ khoảng 1 giây.",
-                        color = Ios.Secondary,
+                        color = Lt.Secondary,
                         fontSize = 15.sp,
                         textAlign = TextAlign.Center,
                     )
@@ -110,7 +110,7 @@ fun VoiceSetupUi(setup: VoiceSetup, voice: VoiceAssistant, modifier: Modifier = 
                         repeat(setup.total) { i -> ProgressDot(filled = i < setup.done) }
                     }
                     Spacer(Modifier.height(8.dp))
-                    Text("${setup.done}/${setup.total}", color = Ios.Secondary, fontSize = 13.sp)
+                    Text("${setup.done}/${setup.total}", color = Lt.Secondary, fontSize = 13.sp)
                     Spacer(Modifier.height(16.dp))
                     Box(
                         Modifier
@@ -126,7 +126,7 @@ fun VoiceSetupUi(setup: VoiceSetup, voice: VoiceAssistant, modifier: Modifier = 
 
 @Composable
 private fun ProgressDot(filled: Boolean) {
-    val color by animateColorAsState(if (filled) Ios.Green else Color.White.copy(alpha = 0.18f), tween(250), label = "dot")
+    val color by animateColorAsState(if (filled) Ios.Green else Lt.Button, tween(250), label = "dot")
     val scale by animateFloatAsState(if (filled) 1f else 0.8f, Ios.bouncy(), label = "dot-scale")
     Box(Modifier.size(16.dp).scale(scale).background(color, CircleShape))
 }

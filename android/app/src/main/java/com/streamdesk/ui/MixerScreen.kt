@@ -98,7 +98,7 @@ internal fun Channel(
     ) {
         Text(
             "${(shown * 100).roundToInt()}%",
-            color = if (muted) Ios.Tertiary else Ios.Secondary,
+            color = if (muted) Lt.Tertiary else Lt.Secondary,
             fontFamily = Rounded,
             fontWeight = FontWeight.ExtraBold,
             fontSize = 15.sp,
@@ -121,7 +121,7 @@ internal fun Channel(
             modifier = Modifier.weight(1f).fillMaxWidth(),
         ) { onLight ->
             when {
-                key == "master" -> Svg(VolumeSvg, if (onLight) Ios.SymbolOnLight else Ios.Label, Modifier.size(26.dp))
+                key == "master" -> Svg(VolumeSvg, if (onLight) Ios.SymbolOnLight else Lt.Label, Modifier.size(26.dp))
                 icon != null -> Image(icon, contentDescription = name, modifier = Modifier.size(28.dp).clip(RoundedCornerShape(7.dp)))
                 else -> Box(
                     Modifier.size(28.dp).clip(RoundedCornerShape(7.dp)).background(Color(0xFF48484A)),
@@ -136,7 +136,7 @@ internal fun Channel(
         Spacer(Modifier.height(6.dp))
         Text(
             name,
-            color = if (active) Ios.Label else Ios.Secondary,
+            color = if (active) Lt.Label else Lt.Secondary,
             fontSize = 12.sp,
             fontWeight = FontWeight.Medium,
             maxLines = 1,
@@ -234,14 +234,14 @@ internal fun IosSlider(
                     }
                 }
             }
-            .glass(shape, tint = Color.White.copy(alpha = 0.14f)),
+            .lightGlass(shape, Lt.Track),
         contentAlignment = Alignment.BottomCenter,
     ) {
         Box(
             Modifier
                 .fillMaxWidth()
                 .fillMaxHeight(fill)
-                .background(if (muted) Color.White.copy(alpha = 0.35f) else Color.White),
+                .background(if (muted) Color.White.copy(alpha = 0.55f) else Color.White),
         )
         Box(Modifier.padding(bottom = symbolPadding)) {
             symbol(fill > 0.13f && !muted)
@@ -255,7 +255,7 @@ internal fun IosSlider(
             ) {
                 Text(
                     "${(value * 100).roundToInt()}%",
-                    color = if (fill > 0.86f && !muted) Ios.SymbolOnLight else Ios.Label,
+                    color = Lt.Label,
                     fontFamily = Rounded,
                     fontWeight = FontWeight.ExtraBold,
                     fontSize = 15.sp,
@@ -281,7 +281,7 @@ private fun MuteButton(muted: Boolean, onClick: () -> Unit) {
                 scaleY = scale
             }
             .then(
-                if (muted) Modifier.clip(CircleShape).background(Color.White) else Modifier.glass(CircleShape, Color.White.copy(alpha = 0.14f)),
+                if (muted) Modifier.clip(CircleShape).background(Color.White) else Modifier.lightGlass(CircleShape, Lt.Button),
             )
             .clickable(interactionSource = interaction, indication = null) {
                 haptic.performHapticFeedback(if (muted) HapticFeedbackType.ToggleOff else HapticFeedbackType.ToggleOn)
@@ -300,7 +300,7 @@ private fun MuteButton(muted: Boolean, onClick: () -> Unit) {
             if (m) {
                 Svg(MuteSvg, Ios.Red, Modifier.size(24.dp))
             } else {
-                Svg(VoiceSvg, Ios.Label, Modifier.size(22.dp))
+                Svg(VoiceSvg, Lt.Label, Modifier.size(22.dp))
             }
         }
     }

@@ -75,11 +75,11 @@ fun WaitingScreen(link: PcLink) {
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
-        Text("Đang chờ máy tính", color = Ios.Label, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+        Text("Đang chờ máy tính", color = Lt.Label, fontSize = 24.sp, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(6.dp))
         Text(
             if (name != null) "Đang tìm máy tính qua cáp USB hoặc Wi-Fi" else "Cắm cáp USB hoặc dùng chung Wi-Fi với máy tính",
-            color = Ios.Secondary,
+            color = Lt.Secondary,
             fontSize = 15.sp,
             textAlign = TextAlign.Center,
         )
@@ -99,11 +99,11 @@ fun WaitingScreen(link: PcLink) {
             }
         }
         Spacer(Modifier.height(8.dp))
-        Text("Bật máy tính", color = if (enabled) Ios.Label else Ios.Tertiary, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+        Text("Bật máy tính", color = if (enabled) Lt.Label else Lt.Tertiary, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
         Spacer(Modifier.height(6.dp))
         Text(
             status ?: if (enabled) "Điện thoại cần bắt cùng Wi-Fi với máy tính" else "Kết nối với máy tính một lần để app nhớ cách bật máy",
-            color = Ios.Secondary,
+            color = Lt.Secondary,
             fontSize = 13.sp,
             textAlign = TextAlign.Center,
         )
@@ -119,12 +119,12 @@ private fun PowerButton(sent: Boolean, enabled: Boolean, onClick: () -> Unit) {
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     val scale by animateFloatAsState(if (pressed) 0.88f else 1f, Ios.bouncy(), label = "power-press")
-    val bg by animateColorAsState(if (sent) Ios.Green else Color.White.copy(alpha = 0.14f), tween(350), label = "power-bg")
+    val bg by animateColorAsState(if (sent) Ios.Green else Lt.Button, tween(350), label = "power-bg")
     val iconColor by animateColorAsState(
         when {
             sent -> Color.White
-            enabled -> Ios.Label
-            else -> Ios.Tertiary
+            enabled -> Lt.Label
+            else -> Lt.Tertiary
         },
         tween(350),
         label = "power-icon",
@@ -154,7 +154,7 @@ private fun PowerButton(sent: Boolean, enabled: Boolean, onClick: () -> Unit) {
                     scaleX = scale
                     scaleY = scale
                 }
-                .glass(CircleShape, bg)
+                .lightGlass(CircleShape, bg)
                 .clickable(enabled = enabled, interactionSource = interaction, indication = null, onClick = onClick),
             contentAlignment = Alignment.Center,
         ) {
