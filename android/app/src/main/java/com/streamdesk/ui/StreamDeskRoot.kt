@@ -125,7 +125,7 @@ fun StreamDeskRoot(link: PcLink, voice: VoiceAssistant) {
             enter = fadeIn(tween(700)) + scaleIn(Ios.smooth(), initialScale = 1.08f),
             exit = fadeOut(tween(250)) + scaleOut(tween(250), targetScale = 1.04f),
         ) {
-            ClockScreen(onExit = { showClock = false }, modifier = Modifier.fillMaxSize())
+            ClockScreen(link, onExit = { showClock = false }, modifier = Modifier.fillMaxSize())
         }
 
         VoiceOverlay(voiceUi)

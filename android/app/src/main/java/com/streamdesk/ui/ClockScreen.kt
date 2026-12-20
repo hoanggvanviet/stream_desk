@@ -41,6 +41,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.streamdesk.PcLink
 import kotlinx.coroutines.delay
 import kotlin.math.abs
 import kotlin.math.max
@@ -54,7 +55,7 @@ private const val PREF_STYLE = "clock_style"
  * Màn đồng hồ: vuốt 2 ngón (ngang hoặc dọc) để đổi kiểu, chạm 1 lần để về màn điều khiển.
  */
 @Composable
-fun ClockScreen(onExit: () -> Unit, modifier: Modifier = Modifier) {
+fun ClockScreen(link: PcLink, onExit: () -> Unit, modifier: Modifier = Modifier) {
     val prefs = LocalContext.current.getSharedPreferences("streamdesk", Context.MODE_PRIVATE)
     val haptic = LocalHapticFeedback.current
     val styles = ClockStyle.entries
@@ -71,8 +72,9 @@ fun ClockScreen(onExit: () -> Unit, modifier: Modifier = Modifier) {
         haptic.performHapticFeedback(HapticFeedbackType.SegmentTick)
     }
 
+    ClockWithMusic(link, modifier) { clockArea ->
     Box(
-        modifier.pointerInput(Unit) {
+        clockArea.pointerInput(Unit) {
             val swipeMin = 60.dp.toPx()
             val tapSlop = viewConfiguration.touchSlop
             awaitEachGesture {
@@ -125,5 +127,6 @@ fun ClockScreen(onExit: () -> Unit, modifier: Modifier = Modifier) {
                 ClockStyle.Flip -> FlipClock(Modifier.fillMaxSize())
             }
         }
+    }
     }
 }

@@ -87,6 +87,7 @@ cd android
 - Tự hiện sau 20 giây không chạm.
 - Chạm 1 lần để quay lại màn điều khiển.
 - Vuốt 2 ngón để đổi kiểu đồng hồ.
+- Khi máy tính đang mở nhạc, widget nhạc hiện cạnh đồng hồ (bên phải khi để ngang, bên dưới khi để dọc): ảnh bìa, tên bài, nút phát/chuyển bài và âm lượng. Kéo hoặc chạm tay nắm để ẩn/hiện; đồng hồ tự thu nhỏ nhường chỗ.
 
 **Đang phát (YouTube Music, YouTube, SoundCloud)**
 
