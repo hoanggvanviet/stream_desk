@@ -135,6 +135,11 @@ fun Modifier.glass(shape: Shape, tint: Color = Color.White.copy(alpha = 0.10f)):
         shape,
     )
 
+/** Yêu cầu mở màn Đang phát từ nơi khác (vd. chạm widget nhạc trên đồng hồ); màn điều khiển nhận rồi xóa. */
+object OpenPlayerRequest {
+    var pending by mutableStateOf(false)
+}
+
 /** true khi màn điều khiển đang bị đồng hồ che kín: tạm dừng các chuyển động chạy liên tục bên dưới. */
 object Covered {
     var value by mutableStateOf(false)

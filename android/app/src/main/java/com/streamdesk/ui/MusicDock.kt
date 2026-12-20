@@ -175,8 +175,13 @@ fun ClockWithMusic(
                             }
                         }
                     }
-                        // Chạm vào widget (ngoài các nút) thì về màn điều khiển.
-                        .pointerInput(Unit) { detectTapGestures { onExit() } },
+                        // Chạm vào widget (ngoài các nút) thì mở màn Đang phát.
+                        .pointerInput(Unit) {
+                            detectTapGestures {
+                                OpenPlayerRequest.pending = true
+                                onExit()
+                            }
+                        },
                 )
             }
 

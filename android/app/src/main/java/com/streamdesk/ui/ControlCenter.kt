@@ -116,6 +116,15 @@ fun MixerScreen(state: LinkState.Connected, mixer: Mixer, icons: Map<String, Ima
         }
     }
 
+    LaunchedEffect(OpenPlayerRequest.pending) {
+        if (OpenPlayerRequest.pending) {
+            OpenPlayerRequest.pending = false
+            confirm = null
+            showApps = false
+            showPlayer = true
+        }
+    }
+
     BackHandler(enabled = showApps || showPlayer || confirm != null) {
         when {
             confirm != null -> confirm = null
