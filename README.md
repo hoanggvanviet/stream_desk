@@ -14,6 +14,7 @@ Biến điện thoại Android thành một màn điều khiển phụ cho máy 
 - **YouTube Music:** xem hàng chờ, mở playlist, tìm bài và chọn bài để phát trên máy tính.
 - **Đồng hồ StandBy:** tự hiện khi không dùng, có 3 kiểu (trắng, hồng, lật số).
 - **Bật máy tính từ xa:** khi điện thoại không thấy máy tính, hiện nút gửi Wake-on-LAN.
+- **Trợ lý giọng nói "Javit ơi":** gọi bằng giọng rồi ra lệnh tiếng Việt để bấm các nút trên app. Nhận dạng ngay trên điện thoại, không cần mạng, và chỉ nghe giọng chủ máy.
 - **Không làm phiền:** khi mở app, điện thoại tự chặn thông báo; thoát app thì trở lại như cũ.
 - **Kết nối:** qua cáp USB hoặc tự tìm máy tính trong cùng mạng Wi-Fi.
 
@@ -95,6 +96,25 @@ Cần mở tab YouTube Music trong Chrome đã cài extension.
 - **Playlist:** playlist trong thư viện của bạn, chạm để phát cả playlist.
 - **Tìm kiếm:** gõ tên bài, chạm kết quả để phát.
 - Kéo thanh thời gian để tua.
+
+**Trợ lý giọng nói**
+
+Chỉ nghe khi app đang mở (chấm cam nhỏ ở góc trên bên phải). Lần đầu mở app, cho phép dùng micro.
+
+1. Nói **"Javit ơi"**: viền màn hình sáng lên. Trong 6 giây, nói lệnh. Hoặc nói liền: "Javit ơi tắt mic".
+2. Đăng ký giọng của bạn: nói **"Javit ơi học giọng"**, rồi nói "Javit ơi" thêm 5 lần. Từ đó giọng người khác sẽ bị bỏ qua. Muốn bỏ: "Javit ơi xóa giọng".
+
+| Nói | Làm |
+|---|---|
+| tăng / giảm âm lượng, âm lượng năm mươi | Âm lượng tổng |
+| tắt tiếng / bật tiếng | Nút loa |
+| tắt mic / bật mic | Nút mic |
+| tăng / giảm độ sáng, độ sáng tám mươi | Độ sáng màn hình |
+| phát nhạc / dừng nhạc / bài tiếp / bài trước | Khối nhạc |
+| mở danh sách nhạc | Màn Đang phát |
+| xem đồng hồ / quay lại | Chuyển màn hình |
+| khóa máy | Khóa máy tính |
+| cho máy ngủ / tắt máy / khởi động lại | Mở hộp hỏi lại, vẫn phải bấm xác nhận |
 
 **Chặn thông báo**
 

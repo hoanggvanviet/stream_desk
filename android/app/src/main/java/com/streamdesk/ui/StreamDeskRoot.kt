@@ -25,19 +25,36 @@ import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import com.streamdesk.LinkState
 import com.streamdesk.PcLink
+import com.streamdesk.VoiceAction
+import com.streamdesk.VoiceAssistant
+import com.streamdesk.VoicePhase
 import kotlinx.coroutines.delay
 
 /** Sau bao lâu không chạm thì chuyển sang đồng hồ. */
 private const val IDLE_MS = 20_000L
 
 @Composable
-fun StreamDeskRoot(link: PcLink) {
+fun StreamDeskRoot(link: PcLink, voice: VoiceAssistant) {
     val state by link.state.collectAsState()
     val mixer by link.mixer.collectAsState()
     val icons by link.icons.collectAsState()
 
     var lastTouch by remember { mutableLongStateOf(SystemClock.uptimeMillis()) }
     var showClock by remember { mutableStateOf(false) }
+
+    LaunchedEffect(voice) {
+        voice.actions.collect { a ->
+            when (a) {
+                VoiceAction.ShowClock -> showClock = true
+                VoiceAction.HideClock -> showClock = false
+                VoiceAction.OpenPlayer, VoiceAction.AskSleep, VoiceAction.AskRestart, VoiceAction.AskShutdown -> showClock = false
+                else -> {}
+            }
+        }
+    }
+    // Đang ra lệnh bằng giọng thì coi như có người dùng: đếm lại 20 giây.
+    val voiceUi by voice.ui.collectAsState()
+    LaunchedEffect(voiceUi) { if (voiceUi.phase != VoicePhase.Idle && voiceUi.phase != VoicePhase.Off) lastTouch = SystemClock.uptimeMillis() }
 
     val hold by holdIdle
     LaunchedEffect(lastTouch, showClock, hold) {
@@ -94,7 +111,7 @@ fun StreamDeskRoot(link: PcLink) {
         Crossfade(targetState = state is LinkState.Connected, animationSpec = tween(400), label = "screen") { connected ->
             val s = state
             if (connected && s is LinkState.Connected) {
-                MixerScreen(s, mixer, icons, link)
+                MixerScreen(s, mixer, icons, link, voice)
             } else {
                 WaitingScreen(link)
             }
@@ -109,5 +126,7 @@ fun StreamDeskRoot(link: PcLink) {
         ) {
             ClockScreen(onExit = { showClock = false }, modifier = Modifier.fillMaxSize())
         }
+
+        VoiceOverlay(voiceUi)
     }
 }

@@ -1,0 +1,399 @@
+package com.streamdesk
+
+import android.Manifest
+import android.content.Context
+import android.content.pm.PackageManager
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
+import android.util.Log
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.StateFlow
+import org.json.JSONArray
+import org.json.JSONObject
+import org.vosk.Model
+import org.vosk.Recognizer
+import org.vosk.SpeakerModel
+import org.vosk.android.RecognitionListener
+import org.vosk.android.SpeechService
+import org.vosk.android.StorageService
+import java.io.File
+import kotlin.math.sqrt
+
+/** Những việc trợ lý nhờ giao diện làm (mở/đóng màn, hỏi lại trước khi tắt máy...). */
+enum class VoiceAction { OpenPlayer, CloseOverlays, ShowClock, HideClock, AskSleep, AskRestart, AskShutdown }
+
+enum class VoicePhase { Off, Idle, Awake, Done, Unknown, Rejected }
+
+data class VoiceUi(val phase: VoicePhase = VoicePhase.Off, val text: String = "")
+
+/**
+ * Trợ lý "Javit ơi": nghe liên tục khi app đang mở, nhận dạng ngay trên điện thoại (Vosk, không cần mạng).
+ * Chỉ nghe một danh sách từ cố định nên ít nhầm. Nếu có mẫu giọng đã đăng ký thì câu của người khác bị bỏ qua.
+ */
+class VoiceAssistant(private val context: Context, private val link: PcLink) {
+    private val main = Handler(Looper.getMainLooper())
+    private val prefs = context.getSharedPreferences("streamdesk", Context.MODE_PRIVATE)
+
+    private val _ui = MutableStateFlow(VoiceUi())
+    val ui: StateFlow<VoiceUi> = _ui
+    private val _actions = MutableSharedFlow<VoiceAction>(extraBufferCapacity = 8)
+    val actions: SharedFlow<VoiceAction> = _actions
+
+    private var model: Model? = null
+    private var spkModel: SpeakerModel? = null
+    private var service: SpeechService? = null
+    private var wanted = false
+    private var loading = false
+    private var awakeUntil = 0L
+
+    /** Mẫu giọng của chủ máy (trung bình các vector x-vector), null nếu chưa đăng ký. */
+    private var voicePrint: FloatArray? = loadPrint()
+
+    /** Đang thu mẫu giọng: số câu còn cần, và các vector đã thu. */
+    private var enrollLeft = 0
+    private val enrollVecs = mutableListOf<FloatArray>()
+
+    fun hasMicPermission() =
+        context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+
+    fun start() {
+        wanted = true
+        if (!hasMicPermission()) return
+        if (model == null) {
+            load()
+            return
+        }
+        listen()
+    }
+
+    fun stop() {
+        wanted = false
+        service?.stop()
+        service?.shutdown()
+        service = null
+        awakeUntil = 0L
+        _ui.value = VoiceUi(VoicePhase.Off)
+    }
+
+    private fun load() {
+        if (loading) return
+        loading = true
+        StorageService.unpack(context, "model-vn", "model-vn", { m ->
+            model = m
+            Thread {
+                loadSpeakerModel()
+                main.post {
+                    loading = false
+                    if (wanted) listen()
+                }
+            }.start()
+        }, { e ->
+            loading = false
+            Log.e(TAG, "Không nạp được mô hình", e)
+        })
+    }
+
+    /** Mô hình nhận diện người nói là tùy chọn: có thì kiểm tra giọng, không có thì nghe mọi người. */
+    private fun loadSpeakerModel() {
+        val has = runCatching { context.assets.list("model-spk")?.isNotEmpty() == true }.getOrDefault(false)
+        if (!has) return
+        try {
+            val dir = File(context.filesDir, "model-spk")
+            if (!File(dir, "final.ext.raw").exists()) copyAssets("model-spk", dir)
+            spkModel = SpeakerModel(dir.path)
+        } catch (e: Exception) {
+            Log.e(TAG, "Không nạp được mô hình nhận diện giọng", e)
+        }
+    }
+
+    private fun copyAssets(src: String, dst: File) {
+        val children = context.assets.list(src).orEmpty()
+        if (children.isEmpty()) {
+            dst.parentFile?.mkdirs()
+            context.assets.open(src).use { i -> dst.outputStream().use { o -> i.copyTo(o) } }
+        } else {
+            dst.mkdirs()
+            children.forEach { copyAssets("$src/$it", File(dst, it)) }
+        }
+    }
+
+    private fun listen() {
+        val m = model ?: return
+        if (service != null) return
+        try {
+            val rec = Recognizer(m, SAMPLE_RATE, GRAMMAR)
+            spkModel?.let { rec.setSpeakerModel(it) }
+            service = SpeechService(rec, SAMPLE_RATE).also { it.startListening(listener) }
+            _ui.value = VoiceUi(VoicePhase.Idle)
+        } catch (e: Exception) {
+            Log.e(TAG, "Không mở được micro", e)
+        }
+    }
+
+    private val listener = object : RecognitionListener {
+        override fun onPartialResult(hypothesis: String?) {
+            val text = JSONObject(hypothesis ?: return).optString("partial")
+            if (text.isBlank()) return
+            val awake = SystemClock.uptimeMillis() < awakeUntil
+            if (awake || WAKE.containsMatchIn(text)) {
+                // Chưa biết có phải giọng chủ máy không (vector giọng chỉ có ở kết quả cuối), nên chỉ hiện chữ.
+                _ui.value = VoiceUi(VoicePhase.Awake, stripWake(text).ifBlank { "Đang nghe…" })
+            }
+        }
+
+        override fun onResult(hypothesis: String?) = handleFinal(hypothesis)
+        override fun onFinalResult(hypothesis: String?) = handleFinal(hypothesis)
+        override fun onError(exception: Exception?) {
+            Log.e(TAG, "Lỗi nhận dạng", exception)
+        }
+
+        override fun onTimeout() {}
+    }
+
+    private fun handleFinal(hypothesis: String?) {
+        val json = JSONObject(hypothesis ?: return)
+        val text = json.optString("text").replace("[unk]", "").trim().replace(Regex("\\s+"), " ")
+        if (text.isNotBlank()) Log.i(TAG, "Nghe: \"$text\" (spk_frames=${json.optInt("spk_frames")})")
+        if (text.isBlank()) {
+            if (_ui.value.phase == VoicePhase.Awake && SystemClock.uptimeMillis() >= awakeUntil) idle()
+            return
+        }
+        val now = SystemClock.uptimeMillis()
+        val hasWake = WAKE.containsMatchIn(text)
+        if (!hasWake && now >= awakeUntil) {
+            if (_ui.value.phase == VoicePhase.Awake) idle()
+            return
+        }
+
+        val spk = json.optJSONArray("spk")?.toFloats()
+        if (enrollLeft > 0 && hasWake && spk != null) {
+            enroll(spk)
+            return
+        }
+        if (!isOwner(spk, json.optInt("spk_frames"))) {
+            show(VoicePhase.Rejected, "Không phải giọng chủ máy")
+            awakeUntil = 0L
+            return
+        }
+
+        val command = stripWake(text)
+        if (command.isBlank()) {
+            awakeUntil = now + AWAKE_MS
+            _ui.value = VoiceUi(VoicePhase.Awake, "Đang nghe…")
+            main.removeCallbacks(idleRunnable)
+            main.postDelayed(idleRunnable, AWAKE_MS)
+            return
+        }
+        awakeUntil = 0L
+        val reply = execute(command)
+        if (enrollLeft > 0) return
+        if (reply != null) show(VoicePhase.Done, reply) else show(VoicePhase.Unknown, "Chưa hiểu: \"$command\"")
+    }
+
+    private val idleRunnable = Runnable { if (_ui.value.phase == VoicePhase.Awake) idle() }
+
+    private fun idle() {
+        awakeUntil = 0L
+        if (enrollLeft > 0) {
+            _ui.value = VoiceUi(VoicePhase.Awake, "Nói \"Javit ơi\" thêm $enrollLeft lần")
+            return
+        }
+        _ui.value = VoiceUi(if (service != null) VoicePhase.Idle else VoicePhase.Off)
+    }
+
+    private fun show(phase: VoicePhase, text: String) {
+        _ui.value = VoiceUi(phase, text)
+        main.removeCallbacks(idleRunnable)
+        main.removeCallbacks(clearRunnable)
+        main.postDelayed(clearRunnable, 2500)
+    }
+
+    private val clearRunnable = Runnable { idle() }
+
+    // ---------- Giọng chủ máy ----------
+
+    /** Bắt đầu thu mẫu giọng: người dùng nói "Javit ơi" [count] lần. */
+    fun startEnroll(count: Int = 5) {
+        enrollVecs.clear()
+        enrollLeft = count
+        _ui.value = VoiceUi(VoicePhase.Awake, "Nói \"Javit ơi\" ($count lần)")
+    }
+
+    val canVerify get() = spkModel != null
+    val enrolled get() = voicePrint != null
+
+    private fun enroll(v: FloatArray) {
+        enrollVecs += v
+        enrollLeft--
+        if (enrollLeft > 0) {
+            _ui.value = VoiceUi(VoicePhase.Awake, "Tốt, nói thêm $enrollLeft lần")
+            return
+        }
+        val avg = FloatArray(v.size)
+        enrollVecs.forEach { e -> for (i in avg.indices) avg[i] += e[i] / enrollVecs.size }
+        voicePrint = avg
+        prefs.edit().putString(PREF_PRINT, JSONArray(avg.map { it.toDouble() }).toString()).apply()
+        show(VoicePhase.Done, "Đã lưu giọng của bạn")
+    }
+
+    private fun isOwner(spk: FloatArray?, frames: Int): Boolean {
+        val print = voicePrint ?: return true // chưa đăng ký giọng: ai nói cũng nhận
+        if (spkModel == null) return true
+        if (spk == null || frames < MIN_SPK_FRAMES) return false
+        val sim = cosine(spk, print)
+        Log.i(TAG, "Độ giống giọng: %.3f".format(sim))
+        return sim >= prefs.getFloat(PREF_THRESHOLD, DEFAULT_THRESHOLD)
+    }
+
+    private fun loadPrint(): FloatArray? = prefs.getString(PREF_PRINT, null)?.let { JSONArray(it).toFloats() }
+
+    // ---------- Lệnh ----------
+
+    /** Thực hiện lệnh, trả về câu xác nhận; null nếu không hiểu. */
+    private fun execute(cmd: String): String? {
+        val mixer = link.mixer.value
+        val sys = link.system.value
+        val n = parseNumber(cmd)
+        fun has(vararg w: String) = w.any { cmd.contains(it) }
+        fun pct(v: Float) = "${(v * 100).toInt()}%"
+        fun emit(a: VoiceAction) = _actions.tryEmit(a)
+
+        return when {
+            has("học giọng", "nhớ giọng", "ghi giọng") -> {
+                if (spkModel == null) return "Chưa có mô hình nhận diện giọng"
+                startEnroll()
+                "" // giao diện do startEnroll đặt
+            }
+            has("xóa giọng", "xoá giọng") -> {
+                voicePrint = null
+                prefs.edit().remove(PREF_PRINT).apply()
+                "Đã xóa mẫu giọng, ai nói cũng nhận"
+            }
+            has("khởi động lại") -> { emit(VoiceAction.AskRestart); "Khởi động lại? Bấm xác nhận" }
+            has("tắt máy") && !has("mic", "mích", "micro") -> { emit(VoiceAction.AskShutdown); "Tắt máy? Bấm xác nhận" }
+            has("ngủ") -> { emit(VoiceAction.AskSleep); "Cho máy ngủ? Bấm xác nhận" }
+            has("khóa", "khoá") -> { link.power("lock"); "Đã khóa máy" }
+
+            has("mic", "mích", "micro") -> when {
+                has("tắt") -> { link.setMicMuted(true); "Đã tắt mic" }
+                has("bật", "mở") -> { link.setMicMuted(false); "Đã bật mic" }
+                else -> { link.setMicMuted(!mixer.micMuted); if (mixer.micMuted) "Đã bật mic" else "Đã tắt mic" }
+            }
+
+            has("độ sáng", "sáng") -> {
+                val cur = sys.brightness ?: return "Màn hình không hỗ trợ chỉnh độ sáng"
+                val v = when {
+                    n != null -> n / 100f
+                    has("tăng", "lên") -> cur + 0.15f
+                    has("giảm", "xuống", "tối") -> cur - 0.15f
+                    else -> return null
+                }.coerceIn(0f, 1f)
+                link.setBrightness(v)
+                "Độ sáng ${pct(v)}"
+            }
+
+            has("tắt tiếng", "câm") -> { link.setMasterMuted(true); "Đã tắt tiếng" }
+            has("bật tiếng", "mở tiếng") -> { link.setMasterMuted(false); "Đã bật tiếng" }
+            has("âm lượng", "tiếng", "loa", "to lên", "nhỏ lại", "nhỏ xuống") -> {
+                val cur = mixer.masterVolume
+                val v = when {
+                    n != null -> n / 100f
+                    has("tăng", "to", "lên") -> cur + 0.1f
+                    has("giảm", "nhỏ", "xuống") -> cur - 0.1f
+                    has("tối đa") -> 1f
+                    else -> return null
+                }.coerceIn(0f, 1f)
+                if (mixer.masterMuted) link.setMasterMuted(false)
+                link.setMasterVolume(v)
+                "Âm lượng ${pct(v)}"
+            }
+
+            has("bài trước", "lùi") -> { link.media("prev"); "Bài trước" }
+            has("bài tiếp", "bài sau", "tiếp theo", "qua bài") -> { link.media("next"); "Bài tiếp theo" }
+            has("dừng", "tạm") -> {
+                if (sys.status == PlayStatus.PLAYING) link.media("play_pause")
+                "Đã dừng nhạc"
+            }
+            has("danh sách", "mở nhạc", "playlist") -> { emit(VoiceAction.OpenPlayer); "Mở danh sách nhạc" }
+            has("phát", "chơi", "tiếp tục") -> {
+                if (sys.status != PlayStatus.PLAYING) link.media("play_pause")
+                "Đang phát nhạc"
+            }
+
+            has("đồng hồ") -> { emit(VoiceAction.ShowClock); "Đồng hồ" }
+            has("quay lại", "về", "đóng", "thôi", "hủy", "huỷ") -> {
+                emit(VoiceAction.HideClock); emit(VoiceAction.CloseOverlays); "Đã đóng"
+            }
+            else -> null
+        }
+    }
+
+    companion object {
+        private const val TAG = "Voice"
+        private const val SAMPLE_RATE = 16000f
+        private const val AWAKE_MS = 6000L
+        private const val MIN_SPK_FRAMES = 40
+        const val PREF_PRINT = "voice_print"
+        const val PREF_THRESHOLD = "voice_threshold"
+        const val DEFAULT_THRESHOLD = 0.55f
+
+        /** "Javit" với mô hình tiếng Việt nghe thành "gia vít" hoặc "da vít". */
+        private val WAKE = Regex("(gia|da|di) vít( ơi)?")
+
+        private fun stripWake(text: String) = text.substringAfterLast("vít").removePrefix(" ơi").trim()
+
+        private val WORDS = listOf(
+            "gia", "da", "di", "vít", "ơi",
+            "tăng", "giảm", "âm", "lượng", "tắt", "bật", "mở", "tiếng", "loa", "câm", "to", "nhỏ", "lên", "xuống", "lại", "tối", "đa",
+            "mic", "mích", "micro", "độ", "sáng",
+            "phát", "chơi", "dừng", "tạm", "tiếp", "tục", "bài", "theo", "trước", "sau", "qua", "lùi", "nhạc", "danh", "sách", "playlist",
+            "đóng", "xem", "đồng", "hồ", "quay", "về", "thôi", "hủy",
+            "học", "nhớ", "ghi", "xóa", "giọng",
+            "khóa", "máy", "cho", "ngủ", "khởi", "động",
+            "không", "một", "mốt", "hai", "ba", "bốn", "tư", "năm", "lăm", "sáu", "bảy", "tám", "chín", "mười", "mươi", "trăm", "phần",
+        )
+        private val GRAMMAR = JSONArray(WORDS + "[unk]").toString()
+
+        private val DIGITS = mapOf(
+            "không" to 0, "một" to 1, "mốt" to 1, "hai" to 2, "ba" to 3, "bốn" to 4, "tư" to 4,
+            "năm" to 5, "lăm" to 5, "sáu" to 6, "bảy" to 7, "tám" to 8, "chín" to 9,
+        )
+
+        /** "năm mươi lăm" → 55, "một trăm" → 100, "mười" → 10, "tám" → 8. */
+        fun parseNumber(text: String): Int? {
+            var total = 0
+            var cur = -1
+            var tens = false
+            var seen = false
+            for (t in text.split(" ")) {
+                when {
+                    t == "trăm" -> { total += (if (cur < 0) 1 else cur) * 100; cur = -1; tens = false; seen = true }
+                    t == "mươi" -> { cur = (if (cur < 0) 1 else cur) * 10; tens = true; seen = true }
+                    t == "mười" -> { cur = 10; tens = true; seen = true }
+                    t in DIGITS -> {
+                        val d = DIGITS.getValue(t)
+                        cur = if (tens) cur + d else d
+                        tens = false
+                        seen = true
+                    }
+                }
+            }
+            return if (seen) (total + maxOf(cur, 0)).coerceIn(0, 100) else null
+        }
+
+        private fun JSONArray.toFloats() = FloatArray(length()) { getDouble(it).toFloat() }
+
+        private fun cosine(a: FloatArray, b: FloatArray): Float {
+            var dot = 0f
+            var na = 0f
+            var nb = 0f
+            for (i in 0 until minOf(a.size, b.size)) {
+                dot += a[i] * b[i]; na += a[i] * a[i]; nb += b[i] * b[i]
+            }
+            return if (na == 0f || nb == 0f) 0f else dot / (sqrt(na) * sqrt(nb))
+        }
+    }
+}

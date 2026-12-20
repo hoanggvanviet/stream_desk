@@ -67,6 +67,8 @@ import com.streamdesk.AppChannel
 import com.streamdesk.LinkState
 import com.streamdesk.Mixer
 import com.streamdesk.PcLink
+import com.streamdesk.VoiceAction
+import com.streamdesk.VoiceAssistant
 import com.streamdesk.PlayStatus
 import com.streamdesk.SystemState
 import kotlinx.coroutines.Job
@@ -92,12 +94,26 @@ private enum class PowerAction(val cmd: String, val title: String, val message: 
  * Nằm ngang: lưới 6x3. Dựng dọc: lưới 4x4.
  */
 @Composable
-fun MixerScreen(state: LinkState.Connected, mixer: Mixer, icons: Map<String, ImageBitmap>, link: PcLink) {
+fun MixerScreen(state: LinkState.Connected, mixer: Mixer, icons: Map<String, ImageBitmap>, link: PcLink, voice: VoiceAssistant) {
     val sys by link.system.collectAsState()
     val art by link.art.collectAsState()
     var showApps by remember { mutableStateOf(false) }
     var showPlayer by remember { mutableStateOf(false) }
     var confirm by remember { mutableStateOf<PowerAction?>(null) }
+
+    // Lệnh giọng nói cần mở/đóng màn trong lưới này.
+    LaunchedEffect(voice) {
+        voice.actions.collect { a ->
+            when (a) {
+                VoiceAction.OpenPlayer -> { showApps = false; showPlayer = true }
+                VoiceAction.CloseOverlays -> { confirm = null; showApps = false; showPlayer = false }
+                VoiceAction.AskSleep -> confirm = PowerAction.Sleep
+                VoiceAction.AskRestart -> confirm = PowerAction.Restart
+                VoiceAction.AskShutdown -> confirm = PowerAction.Shutdown
+                else -> {}
+            }
+        }
+    }
 
     BackHandler(enabled = showApps || showPlayer || confirm != null) {
         when {

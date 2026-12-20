@@ -1,9 +1,11 @@
 package com.streamdesk
 
+import android.Manifest
 import android.os.Bundle
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
@@ -12,6 +14,11 @@ import com.streamdesk.ui.StreamDeskRoot
 
 class MainActivity : ComponentActivity() {
     private val link get() = (application as App).link
+    private val voice get() = (application as App).voice
+
+    private val askMic = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) voice.start()
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -25,12 +32,14 @@ class MainActivity : ComponentActivity() {
             }
             ViewCompat.onApplyWindowInsets(v, insets)
         }
-        setContent { StreamDeskRoot(link) }
+        setContent { StreamDeskRoot(link, voice) }
+        if (!voice.hasMicPermission()) askMic.launch(Manifest.permission.RECORD_AUDIO)
     }
 
     override fun onStart() {
         super.onStart()
         link.start()
+        voice.start() // chỉ nghe khi app đang hiện trên màn hình
         Focus.enter(this)
     }
 
@@ -45,6 +54,7 @@ class MainActivity : ComponentActivity() {
     override fun onStop() {
         window.decorView.removeCallbacks(watchBars)
         link.stop()
+        voice.stop()
         Focus.exit(this)
         super.onStop()
     }
