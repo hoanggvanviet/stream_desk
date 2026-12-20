@@ -102,7 +102,7 @@ Cần mở tab YouTube Music trong Chrome đã cài extension.
 Chỉ nghe khi app đang mở (chấm cam nhỏ ở góc trên bên phải). Lần đầu mở app, cho phép dùng micro.
 
 1. Nói **"Javit ơi"**: viền màn hình sáng lên. Trong 6 giây, nói lệnh. Hoặc nói liền: "Javit ơi tắt mic".
-2. Đăng ký giọng của bạn: nói **"Javit ơi học giọng"**, rồi nói "Javit ơi" thêm 5 lần. Từ đó giọng người khác sẽ bị bỏ qua. Muốn bỏ: "Javit ơi xóa giọng".
+2. Đăng ký giọng: bấm nút **Cài đặt giọng** ở trên cùng, rồi nói "Javit ơi" 5 lần. Từ đó chỉ giọng bạn mới mở khóa được trợ lý; sau khi mở khóa, ai nói lệnh cũng được trong 10 giây (tự gia hạn sau mỗi lệnh). Muốn cài lại: "Javit ơi, xóa giọng".
 
 | Nói | Làm |
 |---|---|
