@@ -178,8 +178,10 @@ fun ClockWithMusic(
                         // Chạm vào widget (ngoài các nút) thì mở màn Đang phát.
                         .pointerInput(Unit) {
                             detectTapGestures {
+                                // Dựng màn phát bên dưới trước; màn điều khiển báo xong thì đồng hồ mới mờ đi.
+                                OpenPlayerRequest.fromClock = true
                                 OpenPlayerRequest.pending = true
-                                onExit()
+                                Covered.value = false
                             }
                         },
                 )

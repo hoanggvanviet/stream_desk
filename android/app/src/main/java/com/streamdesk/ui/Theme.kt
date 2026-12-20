@@ -18,6 +18,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import android.content.Context
@@ -138,7 +139,16 @@ fun Modifier.glass(shape: Shape, tint: Color = Color.White.copy(alpha = 0.10f)):
 /** Yêu cầu mở màn Đang phát từ nơi khác (vd. chạm widget nhạc trên đồng hồ); màn điều khiển nhận rồi xóa. */
 object OpenPlayerRequest {
     var pending by mutableStateOf(false)
+
+    /** Đang chuyển từ đồng hồ sang màn Đang phát: đồng hồ mờ dần để lộ màn phát đã nằm sẵn bên dưới. */
+    var fromClock by mutableStateOf(false)
+
+    /** Màn phát đã dựng xong bên dưới đồng hồ: giờ mới cho đồng hồ mờ đi (tránh giật khung đầu). */
+    var readyBehindClock by mutableStateOf(false)
 }
+
+/** Đường cong chuyển cảnh kiểu iOS: nhanh lúc đầu, chậm dần, không nảy. */
+val EaseOutSoft = CubicBezierEasing(0.2f, 0f, 0f, 1f)
 
 /** true khi màn điều khiển đang bị đồng hồ che kín: tạm dừng các chuyển động chạy liên tục bên dưới. */
 object Covered {

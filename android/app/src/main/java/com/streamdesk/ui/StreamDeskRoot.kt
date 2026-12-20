@@ -127,6 +127,12 @@ fun StreamDeskRoot(link: PcLink, voice: VoiceAssistant) {
 
         FocusHint(Modifier.align(androidx.compose.ui.Alignment.TopCenter))
 
+        LaunchedEffect(OpenPlayerRequest.readyBehindClock) {
+            if (OpenPlayerRequest.readyBehindClock) {
+                OpenPlayerRequest.readyBehindClock = false
+                showClock = false
+            }
+        }
         LaunchedEffect(showClock) {
             // Đợi đồng hồ hiện xong rồi mới dừng chuyển động bên dưới.
             if (showClock) delay(800)
@@ -135,7 +141,8 @@ fun StreamDeskRoot(link: PcLink, voice: VoiceAssistant) {
         AnimatedVisibility(
             visible = showClock,
             enter = fadeIn(tween(700)) + scaleIn(Ios.smooth(), initialScale = 1.08f),
-            exit = fadeOut(tween(250)) + scaleOut(tween(250), targetScale = 1.04f),
+            exit = if (OpenPlayerRequest.fromClock) fadeOut(tween(380, easing = EaseOutSoft)) + scaleOut(tween(380, easing = EaseOutSoft), targetScale = 1.05f)
+            else fadeOut(tween(250)) + scaleOut(tween(250), targetScale = 1.04f),
         ) {
             ClockScreen(link, onExit = { showClock = false }, modifier = Modifier.fillMaxSize())
         }

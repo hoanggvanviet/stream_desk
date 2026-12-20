@@ -40,6 +40,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.animation.EnterTransition
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -116,12 +118,23 @@ fun MixerScreen(state: LinkState.Connected, mixer: Mixer, icons: Map<String, Ima
         }
     }
 
+    LaunchedEffect(showPlayer) {
+        if (!showPlayer) {
+            delay(250) // để hiệu ứng đóng chạy xong
+            OpenPlayerRequest.fromClock = false
+        }
+    }
     LaunchedEffect(OpenPlayerRequest.pending) {
         if (OpenPlayerRequest.pending) {
-            OpenPlayerRequest.pending = false
             confirm = null
             showApps = false
             showPlayer = true
+            if (OpenPlayerRequest.fromClock) {
+                repeat(3) { withFrameNanos { } } // đợi màn phát dựng và vẽ xong vài khung
+                OpenPlayerRequest.readyBehindClock = true
+            }
+            // Xóa cờ sau cùng: đổi khóa sẽ khởi động lại effect này.
+            OpenPlayerRequest.pending = false
         }
     }
 
@@ -230,12 +243,18 @@ fun MixerScreen(state: LinkState.Connected, mixer: Mixer, icons: Map<String, Ima
         }
 
         // Màn "Đang phát": bung ra từ khối nhạc.
+        // Mở từ widget trên đồng hồ: màn phát hiện sẵn bên dưới, đồng hồ mờ dần để lộ ra.
+        val fromClock = OpenPlayerRequest.fromClock
         AnimatedVisibility(
             showPlayer,
-            enter = fadeIn(tween(220)) + scaleIn(Ios.bouncy(), initialScale = 0.9f),
+            enter = if (fromClock) EnterTransition.None
+            else fadeIn(tween(220)) + scaleIn(Ios.bouncy(), initialScale = 0.9f),
             exit = fadeOut(tween(180)) + scaleOut(tween(180), targetScale = 0.94f),
         ) {
-            NowPlaying(link, onClose = { showPlayer = false })
+            NowPlaying(link, onClose = {
+                OpenPlayerRequest.fromClock = false
+                showPlayer = false
+            })
         }
 
         // Bảng âm lượng từng ứng dụng: bật ra từ thanh âm lượng.
