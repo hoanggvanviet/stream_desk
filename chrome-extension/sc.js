@@ -96,12 +96,19 @@
   function readQueue() {
     const cur = nowPlaying();
     const items = queueRows().map((w) => {
-      const links = [...w.querySelectorAll("a[href]")];
-      const t = links.find((a) => /title/i.test(a.className)) || links.find((a) => path(a.href).split("/").length > 2) || links[0];
-      const u = links.find((a) => a !== t && /user|artist|username/i.test(a.className));
+      const all = [...w.querySelectorAll("a[href]")];
+      // Mỗi dòng có thêm dòng nguồn "From Related tracks: …" (cũng là link tới một bài): bỏ qua nó.
+      const links = all.filter((a) => !a.closest('[class*="context"]') && !/^\s*(from|từ)\s/i.test(a.textContent));
+      const depth = (a) => path(a.href).split("/").filter(Boolean).length;
+      const t =
+        links.find((a) => /title/i.test(a.className) && depth(a) >= 2) ||
+        links.find((a) => depth(a) >= 2) ||
+        links[0] ||
+        all[0];
+      const u = links.find((a) => a !== t && depth(a) === 1) || links.find((a) => a !== t && /user|artist|username/i.test(a.className));
       return {
         vid: path(t.href),
-        title: (t.getAttribute("title") || t.textContent).trim(),
+        title: (t.getAttribute("title") || t.textContent).trim().replace(/^(from|từ)\s[^:]*:\s*/i, ""),
         artist: (u?.getAttribute("title") || u?.textContent || "").trim(),
         len: (w.querySelector('[class*="duration"]')?.textContent || "").trim(),
         thumb: art(bgUrl(w.querySelector("span.sc-artwork"))),
