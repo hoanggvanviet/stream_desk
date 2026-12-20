@@ -72,7 +72,8 @@ fun ClockScreen(link: PcLink, onExit: () -> Unit, modifier: Modifier = Modifier)
         haptic.performHapticFeedback(HapticFeedbackType.SegmentTick)
     }
 
-    ClockWithMusic(link, onExit, modifier) { clockArea, onSwipe ->
+    ClockWithMusic(link, onExit, modifier) { clockArea, dock ->
+    val dockDrag by rememberUpdatedState(dock)
     Box(
         clockArea.pointerInput(Unit) {
             val swipeMin = 60.dp.toPx()
@@ -85,6 +86,7 @@ fun ClockScreen(link: PcLink, onExit: () -> Unit, modifier: Modifier = Modifier)
                 var last: Offset? = null
                 var moved = 0f
                 var lastOne = down.position
+                var dragging = false // 1 ngón đang kéo widget nhạc
                 do {
                     val ev = awaitPointerEvent()
                     val pressed = ev.changes.filter { it.pressed }
@@ -94,11 +96,24 @@ fun ClockScreen(link: PcLink, onExit: () -> Unit, modifier: Modifier = Modifier)
                         if (start == null) start = c
                         last = c
                     } else if (pressed.size == 1) {
-                        moved = max(moved, (pressed[0].position - down.position).getDistance())
-                        lastOne = pressed[0].position
+                        val p0 = pressed[0].position
+                        moved = max(moved, (p0 - down.position).getDistance())
+                        if (maxFingers == 1) {
+                            val d = p0 - down.position
+                            if (!dragging && moved > tapSlop) {
+                                // Chỉ kéo theo trục của widget: ngang khi để ngang, dọc khi để dọc.
+                                dragging = if (dockDrag.horizontal) abs(d.x) > abs(d.y) else abs(d.y) > abs(d.x)
+                            }
+                            if (dragging) {
+                                val step = p0 - lastOne
+                                dockDrag.onDelta(if (dockDrag.horizontal) -step.x else -step.y)
+                            }
+                        }
+                        lastOne = p0
                     }
                     ev.changes.forEach { it.consume() }
                 } while (ev.changes.any { it.pressed })
+                if (dragging) dockDrag.onEnd()
 
                 val s = start
                 val l = last
@@ -110,13 +125,6 @@ fun ClockScreen(link: PcLink, onExit: () -> Unit, modifier: Modifier = Modifier)
                     }
                 } else if (maxFingers == 1 && moved < tapSlop) {
                     exit()
-                } else if (maxFingers == 1) {
-                    // 1 ngón: vuốt phải → trái (hoặc lên) mở widget nhạc, vuốt ngược lại thì ẩn.
-                    val d = lastOne - down.position
-                    when {
-                        abs(d.x) >= abs(d.y) && abs(d.x) > swipeMin -> onSwipe(d.x < 0)
-                        abs(d.y) > swipeMin -> onSwipe(d.y < 0)
-                    }
                 }
             }
         },

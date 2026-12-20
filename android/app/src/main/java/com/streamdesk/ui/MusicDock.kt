@@ -87,6 +87,9 @@ private val GAP = 14.dp
 /** Trượt ra/vào êm, không nảy: nhanh lúc đầu, chậm dần khi tới nơi. */
 private val SLIDE = tween<Float>(420, easing = CubicBezierEasing(0.2f, 0f, 0f, 1f))
 
+/** Kéo widget nhạc từ màn đồng hồ: delta (px) dương là kéo về phía mở. */
+class DockDrag(val horizontal: Boolean, val onDelta: (Float) -> Unit, val onEnd: () -> Unit)
+
 /**
  * Màn đồng hồ có thêm widget nhạc khi máy tính đang mở nhạc.
  * Ngang: widget ở bên phải; dọc: ở dưới. Vuốt từ phải sang trái ở bất kỳ đâu để hiện, vuốt ngược lại (hoặc kéo widget ra mép) để ẩn,
@@ -97,7 +100,7 @@ fun ClockWithMusic(
     link: PcLink,
     onExit: () -> Unit,
     modifier: Modifier = Modifier,
-    clock: @Composable (area: Modifier, onSwipe: (open: Boolean) -> Unit) -> Unit,
+    clock: @Composable (area: Modifier, drag: DockDrag) -> Unit,
 ) {
     val prefs = LocalContext.current.getSharedPreferences("streamdesk", Context.MODE_PRIVATE)
     val sys by link.system.collectAsState()
@@ -115,24 +118,38 @@ fun ClockWithMusic(
     }
     LaunchedEffect(hasMusic) { reveal.animateTo(if (hasMusic && open) 1f else 0f, SLIDE) }
 
+    // Kéo tới đâu widget theo tới đó; thả tay: phải kéo gần hết hành trình mới đổi trạng thái,
+    // chưa đủ thì widget trượt về chỗ cũ.
+    var dragPx by remember { mutableFloatStateOf(1f) }
+    fun dragBy(delta: Float) {
+        if (!hasMusic) return
+        scope.launch { reveal.snapTo((reveal.value + delta / dragPx).coerceIn(0f, 1f)) }
+    }
+    fun settle() {
+        if (!hasMusic) return
+        val v = if (open) reveal.value > 0.15f else reveal.value >= 0.85f
+        if (v == open) scope.launch { reveal.animateTo(if (v) 1f else 0f, SLIDE) } else setOpen(v)
+    }
+
     BoxWithConstraints(modifier.background(Color.Black)) {
         val landscape = maxWidth > maxHeight
         val panelMain: Dp = if (landscape) minOf(320.dp, maxWidth * 0.42f) else maxWidth - GAP * 2
         val panelCross: Dp = if (landscape) minOf(maxHeight - GAP * 2, 300.dp) else minOf(250.dp, maxHeight * 0.4f)
         val travel = panelMain.takeIf { landscape } ?: panelCross
+        dragPx = with(LocalDensity.current) { travel.toPx() }
         val r = reveal.value.coerceIn(0f, 1f)
         val taken = (travel + GAP * 2) * r.coerceAtMost(1f)
 
         clock(
             if (landscape) Modifier.fillMaxHeight().width(maxWidth - taken)
             else Modifier.fillMaxWidth().height(maxHeight - taken),
-        ) { v -> if (hasMusic) setOpen(v) }
+            DockDrag(horizontal = landscape, onDelta = ::dragBy, onEnd = ::settle),
+        )
 
         if (hasMusic || reveal.value > 0.01f) {
             val density = LocalDensity.current
             val hidden = with(density) { (travel + GAP).toPx() }
             val shift = (hidden * (1f - r)).roundToInt()
-            val dragPx = with(density) { travel.toPx() }
 
             Box(
                 Modifier
@@ -146,14 +163,14 @@ fun ClockWithMusic(
                     landscape,
                     Modifier.fillMaxSize().pointerInput(landscape, dragPx) {
                         if (landscape) {
-                            detectHorizontalDragGestures(onDragEnd = { setOpen(reveal.value > 0.5f) }, onDragCancel = { setOpen(open) }) { c, dx ->
+                            detectHorizontalDragGestures(onDragEnd = ::settle, onDragCancel = ::settle) { c, dx ->
                                 c.consume()
-                                scope.launch { reveal.snapTo((reveal.value - dx / dragPx).coerceIn(0f, 1f)) }
+                                dragBy(-dx)
                             }
                         } else {
-                            detectVerticalDragGestures(onDragEnd = { setOpen(reveal.value > 0.5f) }, onDragCancel = { setOpen(open) }) { c, dy ->
+                            detectVerticalDragGestures(onDragEnd = ::settle, onDragCancel = ::settle) { c, dy ->
                                 c.consume()
-                                scope.launch { reveal.snapTo((reveal.value - dy / dragPx).coerceIn(0f, 1f)) }
+                                dragBy(-dy)
                             }
                         }
                     }
