@@ -87,7 +87,7 @@ cd android
 - Tự hiện sau 20 giây không chạm.
 - Chạm 1 lần để quay lại màn điều khiển.
 - Vuốt 2 ngón để đổi kiểu đồng hồ.
-- Khi máy tính đang mở nhạc, widget nhạc hiện cạnh đồng hồ (bên phải khi để ngang, bên dưới khi để dọc): ảnh bìa, tên bài, nút phát/chuyển bài và âm lượng. Kéo hoặc chạm tay nắm để ẩn/hiện; đồng hồ tự thu nhỏ nhường chỗ.
+- Khi máy tính đang mở nhạc, widget nhạc hiện cạnh đồng hồ (bên phải khi để ngang, bên dưới khi để dọc): ảnh bìa, tên bài, nút phát/chuyển bài và âm lượng. Kéo widget ra mép màn hình để ẩn, kéo từ mép vào để hiện lại; chạm vào widget để về màn điều khiển. Đồng hồ tự thu nhỏ nhường chỗ.
 
 **Đang phát (YouTube Music, YouTube, SoundCloud)**
 
@@ -97,6 +97,7 @@ Cần mở YouTube Music, YouTube hoặc SoundCloud trong Chrome đã cài exten
 - **Playlist:** playlist trong tài khoản của bạn (cần đăng nhập trên Chrome), chạm để phát cả playlist.
 - **Tìm kiếm:** gõ tên bài, chạm kết quả để phát. Tìm trên đúng trang đang phát. Chuyển sang tab khác là từ khóa cũ được xóa.
 - Kéo thanh thời gian để tua; thanh dưới nút phát chỉnh âm lượng riêng của Chrome.
+- Kéo màn xuống để về màn điều khiển.
 
 **Trợ lý giọng nói**
 

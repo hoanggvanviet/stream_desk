@@ -21,6 +21,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -84,11 +85,11 @@ private val GAP = 14.dp
 
 /**
  * Màn đồng hồ có thêm widget nhạc khi máy tính đang mở nhạc.
- * Ngang: widget ở bên phải; dọc: ở dưới. Kéo tay nắm (hoặc chạm vào nó) để ẩn/hiện,
+ * Ngang: widget ở bên phải; dọc: ở dưới. Kéo widget ra mép để ẩn, kéo từ mép vào để hiện lại,
  * đồng hồ tự thu nhỏ nhường chỗ.
  */
 @Composable
-fun ClockWithMusic(link: PcLink, modifier: Modifier = Modifier, clock: @Composable (Modifier) -> Unit) {
+fun ClockWithMusic(link: PcLink, onExit: () -> Unit, modifier: Modifier = Modifier, clock: @Composable (Modifier) -> Unit) {
     val prefs = LocalContext.current.getSharedPreferences("streamdesk", Context.MODE_PRIVATE)
     val sys by link.system.collectAsState()
     val hasMusic = sys.status != PlayStatus.NONE && sys.title.isNotBlank()
@@ -131,10 +132,28 @@ fun ClockWithMusic(link: PcLink, modifier: Modifier = Modifier, clock: @Composab
                     .padding(GAP)
                     .then(if (landscape) Modifier.width(panelMain).height(panelCross) else Modifier.fillMaxWidth().height(panelCross)),
             ) {
-                MusicWidget(link, landscape, Modifier.fillMaxSize())
+                MusicWidget(
+                    link,
+                    landscape,
+                    Modifier.fillMaxSize().pointerInput(landscape, dragPx) {
+                        if (landscape) {
+                            detectHorizontalDragGestures(onDragEnd = { setOpen(reveal.value > 0.5f) }, onDragCancel = { setOpen(open) }) { c, dx ->
+                                c.consume()
+                                scope.launch { reveal.snapTo((reveal.value - dx / dragPx).coerceIn(0f, 1.05f)) }
+                            }
+                        } else {
+                            detectVerticalDragGestures(onDragEnd = { setOpen(reveal.value > 0.5f) }, onDragCancel = { setOpen(open) }) { c, dy ->
+                                c.consume()
+                                scope.launch { reveal.snapTo((reveal.value - dy / dragPx).coerceIn(0f, 1.05f)) }
+                            }
+                        }
+                    }
+                        // Chạm vào widget (ngoài các nút) thì về màn điều khiển.
+                        .pointerInput(Unit) { detectTapGestures { onExit() } },
+                )
             }
 
-            // Tay nắm: luôn nằm ở mép trong của widget, kể cả khi widget đã ẩn hết.
+            // Vùng kéo vô hình ở mép trong của widget (kể cả khi widget đã ẩn hết, nằm sát mép màn hình).
             val handleShift = with(density) { (GAP + 2.dp).toPx() }
             Box(
                 Modifier
@@ -154,16 +173,7 @@ fun ClockWithMusic(link: PcLink, modifier: Modifier = Modifier, clock: @Composab
                             scope.launch { reveal.snapTo((reveal.value + delta / dragPx).coerceIn(0f, 1.05f)) }
                         }
                     }
-                    .pointerInput(Unit) { detectTapGestures { setOpen(!open) } },
-                contentAlignment = Alignment.Center,
-            ) {
-                Box(
-                    Modifier
-                        .then(if (landscape) Modifier.width(5.dp).height(52.dp) else Modifier.width(52.dp).height(5.dp))
-                        .clip(CircleShape)
-                        .background(Color.White.copy(alpha = 0.45f)),
-                )
-            }
+            )
         }
     }
 }

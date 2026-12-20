@@ -72,7 +72,7 @@ fun ClockScreen(link: PcLink, onExit: () -> Unit, modifier: Modifier = Modifier)
         haptic.performHapticFeedback(HapticFeedbackType.SegmentTick)
     }
 
-    ClockWithMusic(link, modifier) { clockArea ->
+    ClockWithMusic(link, onExit, modifier) { clockArea ->
     Box(
         clockArea.pointerInput(Unit) {
             val swipeMin = 60.dp.toPx()

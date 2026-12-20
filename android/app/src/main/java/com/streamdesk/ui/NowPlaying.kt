@@ -1,6 +1,18 @@
 package com.streamdesk.ui
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.Animatable
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.input.pointer.util.VelocityTracker
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Velocity
+import kotlinx.coroutines.launch
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.LinearEasing
@@ -119,12 +131,74 @@ fun NowPlaying(link: PcLink, onClose: () -> Unit, modifier: Modifier = Modifier)
     DisposableEffect(Unit) { onDispose { link.clearSearch() } }
     val chrome = mixer.apps.firstOrNull { it.name.contains("chrome", ignoreCase = true) }
 
+    // Kéo xuống để về màn điều khiển: kéo ở chỗ trống, hoặc kéo tiếp khi danh sách đã cuộn lên đầu.
+    val scope = rememberCoroutineScope()
+    val pull = remember { Animatable(0f) }
+    val density = LocalDensity.current
+    val closeAt = with(density) { 120.dp.toPx() }
+    val close by rememberUpdatedState(onClose)
+    fun release(velocity: Float) {
+        if (pull.value > closeAt || (velocity > 1500f && pull.value > closeAt / 4)) close()
+        else scope.launch { pull.animateTo(0f, Ios.bouncy()) }
+    }
+    val pullConnection = remember {
+        object : NestedScrollConnection {
+            override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+                // Đang kéo màn xuống mà đẩy ngược lên: thu màn về trước, chưa cuộn danh sách.
+                if (source == NestedScrollSource.UserInput && pull.value > 0f && available.y < 0f) {
+                    val used = maxOf(available.y, -pull.value)
+                    scope.launch { pull.snapTo(pull.value + used) }
+                    return Offset(0f, used)
+                }
+                return Offset.Zero
+            }
+
+            override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
+                if (source == NestedScrollSource.UserInput && available.y > 0f) {
+                    scope.launch { pull.snapTo(pull.value + available.y * 0.6f) }
+                    return Offset(0f, available.y)
+                }
+                return Offset.Zero
+            }
+
+            override suspend fun onPreFling(available: Velocity): Velocity {
+                if (pull.value > 0f) {
+                    release(available.y)
+                    return available
+                }
+                return Velocity.Zero
+            }
+        }
+    }
+
     BoxWithConstraints(
         modifier
             .fillMaxSize()
             .background(Color(0xFF0C0C0E))
+            .graphicsLayer {
+                val p = pull.value
+                translationY = p
+                val k = 1f - (p / (size.height * 4f)).coerceIn(0f, 0.08f)
+                scaleX = k
+                scaleY = k
+                shape = RoundedCornerShape(28.dp)
+                clip = p > 0f
+            }
+            .nestedScroll(pullConnection)
             // Không cho chạm lọt xuống lưới phía sau; chạm chỗ trống thì ẩn bàn phím.
-            .pointerInput(Unit) { detectTapGestures { focus.clearFocus() } },
+            .pointerInput(Unit) { detectTapGestures { focus.clearFocus() } }
+            .pointerInput(Unit) {
+                val tracker = VelocityTracker()
+                detectVerticalDragGestures(
+                    onDragStart = { tracker.resetTracking() },
+                    onDragEnd = { release(tracker.calculateVelocity().y) },
+                    onDragCancel = { release(0f) },
+                ) { c, dy ->
+                    c.consume()
+                    tracker.addPosition(c.uptimeMillis, c.position)
+                    scope.launch { pull.snapTo((pull.value + dy * 0.7f).coerceAtLeast(0f)) }
+                }
+            },
     ) {
         val screenW = maxWidth
         val landscape = maxWidth > maxHeight
