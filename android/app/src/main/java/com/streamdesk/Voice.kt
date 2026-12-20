@@ -29,6 +29,11 @@ enum class VoicePhase { Off, Idle, Awake, Done, Unknown, Rejected }
 
 data class VoiceUi(val phase: VoicePhase = VoicePhase.Off, val text: String = "")
 
+/** Trạng thái cài đặt giọng: [needed] = chưa có mẫu giọng (hiện nút), [active] = đang thu, [done]/[total] = tiến độ. */
+data class VoiceSetup(val needed: Boolean = false, val active: Boolean = false, val done: Int = 0, val total: Int = ENROLL_COUNT)
+
+const val ENROLL_COUNT = 5
+
 /**
  * Trợ lý "Javit ơi": nghe liên tục khi app đang mở, nhận dạng ngay trên điện thoại (Vosk, không cần mạng).
  * Chỉ nghe một danh sách từ cố định nên ít nhầm. Nếu có mẫu giọng đã đăng ký thì câu của người khác bị bỏ qua.
@@ -39,6 +44,8 @@ class VoiceAssistant(private val context: Context, private val link: PcLink) {
 
     private val _ui = MutableStateFlow(VoiceUi())
     val ui: StateFlow<VoiceUi> = _ui
+    private val _setup = MutableStateFlow(VoiceSetup())
+    val setup: StateFlow<VoiceSetup> = _setup
     private val _actions = MutableSharedFlow<VoiceAction>(extraBufferCapacity = 8)
     val actions: SharedFlow<VoiceAction> = _actions
 
@@ -87,6 +94,7 @@ class VoiceAssistant(private val context: Context, private val link: PcLink) {
                 loadSpeakerModel()
                 main.post {
                     loading = false
+                    refreshSetup()
                     if (wanted) listen()
                 }
             }.start()
@@ -156,7 +164,16 @@ class VoiceAssistant(private val context: Context, private val link: PcLink) {
     private fun handleFinal(hypothesis: String?) {
         val json = JSONObject(hypothesis ?: return)
         val text = json.optString("text").replace("[unk]", "").trim().replace(Regex("\\s+"), " ")
-        if (text.isNotBlank()) Log.i(TAG, "Nghe: \"$text\" (spk_frames=${json.optInt("spk_frames")})")
+        val frames = json.optInt("spk_frames")
+        val spk = json.optJSONArray("spk")?.toFloats()
+        if (text.isNotBlank() || frames > 0) Log.i(TAG, "Nghe: \"$text\" (spk_frames=$frames)")
+
+        // Đang cài đặt giọng: mọi câu đủ dài đều là mẫu, không cần nhận đúng chữ.
+        if (enrollLeft > 0) {
+            if (spk != null && frames >= MIN_ENROLL_FRAMES) enroll(spk)
+            return
+        }
+
         if (text.isBlank()) {
             if (_ui.value.phase == VoicePhase.Awake && SystemClock.uptimeMillis() >= awakeUntil) idle()
             return
@@ -167,13 +184,7 @@ class VoiceAssistant(private val context: Context, private val link: PcLink) {
             if (_ui.value.phase == VoicePhase.Awake) idle()
             return
         }
-
-        val spk = json.optJSONArray("spk")?.toFloats()
-        if (enrollLeft > 0 && hasWake && spk != null) {
-            enroll(spk)
-            return
-        }
-        if (!isOwner(spk, json.optInt("spk_frames"))) {
+        if (!isOwner(spk, frames)) {
             show(VoicePhase.Rejected, "Không phải giọng chủ máy")
             awakeUntil = 0L
             return
@@ -189,7 +200,6 @@ class VoiceAssistant(private val context: Context, private val link: PcLink) {
         }
         awakeUntil = 0L
         val reply = execute(command)
-        if (enrollLeft > 0) return
         if (reply != null) show(VoicePhase.Done, reply) else show(VoicePhase.Unknown, "Chưa hiểu: \"$command\"")
     }
 
@@ -197,10 +207,6 @@ class VoiceAssistant(private val context: Context, private val link: PcLink) {
 
     private fun idle() {
         awakeUntil = 0L
-        if (enrollLeft > 0) {
-            _ui.value = VoiceUi(VoicePhase.Awake, "Nói \"Javit ơi\" thêm $enrollLeft lần")
-            return
-        }
         _ui.value = VoiceUi(if (service != null) VoicePhase.Idle else VoicePhase.Off)
     }
 
@@ -215,27 +221,53 @@ class VoiceAssistant(private val context: Context, private val link: PcLink) {
 
     // ---------- Giọng chủ máy ----------
 
-    /** Bắt đầu thu mẫu giọng: người dùng nói "Javit ơi" [count] lần. */
-    fun startEnroll(count: Int = 5) {
+    /** Bấm nút "Cài đặt giọng": người dùng nói "Javit ơi" [ENROLL_COUNT] lần. */
+    fun startEnroll() {
+        if (spkModel == null) return
         enrollVecs.clear()
-        enrollLeft = count
-        _ui.value = VoiceUi(VoicePhase.Awake, "Nói \"Javit ơi\" ($count lần)")
+        enrollLeft = ENROLL_COUNT
+        awakeUntil = 0L
+        main.removeCallbacks(clearRunnable)
+        _ui.value = VoiceUi(VoicePhase.Idle)
+        refreshSetup()
     }
 
-    val canVerify get() = spkModel != null
-    val enrolled get() = voicePrint != null
+    fun cancelEnroll() {
+        enrollLeft = 0
+        enrollVecs.clear()
+        refreshSetup()
+    }
+
+    /** Xóa mẫu giọng: nút cài đặt hiện lại. */
+    fun clearVoicePrint() {
+        voicePrint = null
+        prefs.edit().remove(PREF_PRINT).apply()
+        refreshSetup()
+    }
+
+    private fun refreshSetup() {
+        _setup.value = VoiceSetup(
+            needed = spkModel != null && voicePrint == null,
+            active = enrollLeft > 0,
+            done = if (enrollLeft > 0) ENROLL_COUNT - enrollLeft else 0,
+        )
+    }
 
     private fun enroll(v: FloatArray) {
         enrollVecs += v
         enrollLeft--
         if (enrollLeft > 0) {
-            _ui.value = VoiceUi(VoicePhase.Awake, "Tốt, nói thêm $enrollLeft lần")
+            refreshSetup()
             return
         }
         val avg = FloatArray(v.size)
         enrollVecs.forEach { e -> for (i in avg.indices) avg[i] += e[i] / enrollVecs.size }
         voicePrint = avg
         prefs.edit().putString(PREF_PRINT, JSONArray(avg.map { it.toDouble() }).toString()).apply()
+        // Ghi lại độ giống giữa các mẫu để biết giọng chủ máy ổn định cỡ nào (dùng chỉnh ngưỡng).
+        Log.i(TAG, "Mẫu giọng: " + enrollVecs.joinToString { "%.3f".format(cosine(it, avg)) })
+        enrollVecs.clear()
+        refreshSetup()
         show(VoicePhase.Done, "Đã lưu giọng của bạn")
     }
 
@@ -262,15 +294,9 @@ class VoiceAssistant(private val context: Context, private val link: PcLink) {
         fun emit(a: VoiceAction) = _actions.tryEmit(a)
 
         return when {
-            has("học giọng", "nhớ giọng", "ghi giọng") -> {
-                if (spkModel == null) return "Chưa có mô hình nhận diện giọng"
-                startEnroll()
-                "" // giao diện do startEnroll đặt
-            }
             has("xóa giọng", "xoá giọng") -> {
-                voicePrint = null
-                prefs.edit().remove(PREF_PRINT).apply()
-                "Đã xóa mẫu giọng, ai nói cũng nhận"
+                clearVoicePrint()
+                "Đã xóa mẫu giọng. Bấm Cài đặt giọng để làm lại"
             }
             has("khởi động lại") -> { emit(VoiceAction.AskRestart); "Khởi động lại? Bấm xác nhận" }
             has("tắt máy") && !has("mic", "mích", "micro") -> { emit(VoiceAction.AskShutdown); "Tắt máy? Bấm xác nhận" }
@@ -295,8 +321,8 @@ class VoiceAssistant(private val context: Context, private val link: PcLink) {
                 "Độ sáng ${pct(v)}"
             }
 
-            has("tắt tiếng", "câm") -> { link.setMasterMuted(true); "Đã tắt tiếng" }
-            has("bật tiếng", "mở tiếng") -> { link.setMasterMuted(false); "Đã bật tiếng" }
+            has("tắt tiếng", "tắt loa", "câm") -> { link.setMasterMuted(true); "Đã tắt tiếng" }
+            has("bật tiếng", "mở tiếng", "bật loa") -> { link.setMasterMuted(false); "Đã bật tiếng" }
             has("âm lượng", "tiếng", "loa", "to lên", "nhỏ lại", "nhỏ xuống") -> {
                 val cur = mixer.masterVolume
                 val v = when {
@@ -318,7 +344,7 @@ class VoiceAssistant(private val context: Context, private val link: PcLink) {
                 "Đã dừng nhạc"
             }
             has("danh sách", "mở nhạc", "playlist") -> { emit(VoiceAction.OpenPlayer); "Mở danh sách nhạc" }
-            has("phát", "chơi", "tiếp tục") -> {
+            has("phát", "chơi", "tiếp tục", "bật nhạc") -> {
                 if (sys.status != PlayStatus.PLAYING) link.media("play_pause")
                 "Đang phát nhạc"
             }
@@ -336,6 +362,7 @@ class VoiceAssistant(private val context: Context, private val link: PcLink) {
         private const val SAMPLE_RATE = 16000f
         private const val AWAKE_MS = 6000L
         private const val MIN_SPK_FRAMES = 40
+        private const val MIN_ENROLL_FRAMES = 50
         const val PREF_PRINT = "voice_print"
         const val PREF_THRESHOLD = "voice_threshold"
         const val DEFAULT_THRESHOLD = 0.55f
@@ -345,17 +372,27 @@ class VoiceAssistant(private val context: Context, private val link: PcLink) {
 
         private fun stripWake(text: String) = text.substringAfterLast("vít").removePrefix(" ơi").trim()
 
-        private val WORDS = listOf(
-            "gia", "da", "di", "vít", "ơi",
-            "tăng", "giảm", "âm", "lượng", "tắt", "bật", "mở", "tiếng", "loa", "câm", "to", "nhỏ", "lên", "xuống", "lại", "tối", "đa",
-            "mic", "mích", "micro", "độ", "sáng",
-            "phát", "chơi", "dừng", "tạm", "tiếp", "tục", "bài", "theo", "trước", "sau", "qua", "lùi", "nhạc", "danh", "sách", "playlist",
-            "đóng", "xem", "đồng", "hồ", "quay", "về", "thôi", "hủy",
-            "học", "nhớ", "ghi", "xóa", "giọng",
-            "khóa", "máy", "cho", "ngủ", "khởi", "động",
-            "không", "một", "mốt", "hai", "ba", "bốn", "tư", "năm", "lăm", "sáu", "bảy", "tám", "chín", "mười", "mươi", "trăm", "phần",
+        private val WAKES = listOf("gia vít ơi", "da vít ơi", "gia vít", "da vít")
+
+        private val TENS = listOf(
+            "mười", "hai mươi", "ba mươi", "bốn mươi", "năm mươi", "sáu mươi", "bảy mươi", "tám mươi", "chín mươi", "một trăm",
         )
-        private val GRAMMAR = JSONArray(WORDS + "[unk]").toString()
+
+        /** Các câu lệnh đầy đủ. Bộ nhận dạng chỉ được chọn trong các câu này, nên tiếng ồn không bị ghép thành lệnh. */
+        private val COMMANDS = listOf(
+            "tăng âm lượng", "giảm âm lượng", "to lên", "nhỏ lại", "tăng tiếng", "giảm tiếng", "âm lượng tối đa",
+            "tắt tiếng", "bật tiếng", "tắt loa", "bật loa",
+            "tắt mic", "bật mic", "tắt mích", "bật mích", "tắt micro", "bật micro",
+            "tăng độ sáng", "giảm độ sáng", "độ sáng tối đa",
+            "phát nhạc", "bật nhạc", "chơi nhạc", "tiếp tục", "dừng nhạc", "tạm dừng", "dừng",
+            "bài tiếp", "bài tiếp theo", "bài sau", "qua bài", "bài trước", "lùi bài",
+            "mở danh sách nhạc", "danh sách nhạc", "xem đồng hồ", "đồng hồ", "quay lại", "đóng", "thôi", "hủy",
+            "khóa máy", "cho máy ngủ", "tắt máy", "khởi động lại", "xóa giọng",
+        ) + TENS.flatMap { listOf("âm lượng $it", "độ sáng $it") }
+
+        private val GRAMMAR = JSONArray(
+            WAKES + COMMANDS + WAKES.filter { it.endsWith("ơi") }.flatMap { w -> COMMANDS.map { "$w $it" } } + "[unk]",
+        ).toString()
 
         private val DIGITS = mapOf(
             "không" to 0, "một" to 1, "mốt" to 1, "hai" to 2, "ba" to 3, "bốn" to 4, "tư" to 4,

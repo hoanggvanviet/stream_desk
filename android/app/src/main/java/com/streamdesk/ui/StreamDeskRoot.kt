@@ -56,7 +56,8 @@ fun StreamDeskRoot(link: PcLink, voice: VoiceAssistant) {
     val voiceUi by voice.ui.collectAsState()
     LaunchedEffect(voiceUi) { if (voiceUi.phase != VoicePhase.Idle && voiceUi.phase != VoicePhase.Off) lastTouch = SystemClock.uptimeMillis() }
 
-    val hold by holdIdle
+    val setup by voice.setup.collectAsState()
+    val hold = holdIdle.value || setup.active
     LaunchedEffect(lastTouch, showClock, hold) {
         if (!showClock && !hold) {
             delay(IDLE_MS)
@@ -128,5 +129,6 @@ fun StreamDeskRoot(link: PcLink, voice: VoiceAssistant) {
         }
 
         VoiceOverlay(voiceUi)
+        VoiceSetupUi(setup, voice)
     }
 }

@@ -98,7 +98,7 @@ fun VoiceOverlay(ui: VoiceUi, modifier: Modifier = Modifier) {
                     .padding(horizontal = 18.dp, vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                if (ui.phase == VoicePhase.Awake) Orb(Modifier.size(22.dp))
+                if (ui.phase == VoicePhase.Awake) ListeningOrb(Modifier.size(22.dp))
                 else Box(Modifier.size(10.dp).background(dot, CircleShape))
                 Spacer(Modifier.width(12.dp))
                 AnimatedContent(ui.text, transitionSpec = { fadeIn(tween(150)) togetherWith fadeOut(tween(100)) }, label = "voice-text") { t ->
@@ -148,7 +148,7 @@ private fun GlowEdge(modifier: Modifier) {
 
 /** Quả cầu nhỏ đổi màu trong viên chữ khi đang nghe. */
 @Composable
-private fun Orb(modifier: Modifier) {
+internal fun ListeningOrb(modifier: Modifier) {
     val t = rememberInfiniteTransition(label = "orb")
     val angle by t.animateFloat(0f, 360f, infiniteRepeatable(tween(1600, easing = LinearEasing)), label = "orb-angle")
     Box(
