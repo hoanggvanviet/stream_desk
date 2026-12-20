@@ -15,6 +15,9 @@ import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+import androidx.compose.animation.core.Animatable
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import android.content.Context
@@ -132,14 +135,25 @@ fun Modifier.glass(shape: Shape, tint: Color = Color.White.copy(alpha = 0.10f)):
         shape,
     )
 
+/** true khi màn điều khiển đang bị đồng hồ che kín: tạm dừng các chuyển động chạy liên tục bên dưới. */
+object Covered {
+    var value by mutableStateOf(false)
+}
+
 /** Nền có các vầng sáng trôi chậm (sáng: xanh/tím nhạt; tối: xám xanh), để lớp kính có thứ "nhìn xuyên qua". */
 @Composable
 fun Wallpaper(modifier: Modifier = Modifier, content: @Composable BoxScope.() -> Unit) {
-    val t by rememberInfiniteTransition(label = "wall").animateFloat(
-        0f, 1f,
-        infiniteRepeatable(tween(24_000, easing = LinearEasing), RepeatMode.Reverse),
-        label = "drift",
-    )
+    // Trôi qua lại 24 giây mỗi chiều; dừng khi màn này bị che (đồng hồ) để không vẽ lại vô ích.
+    val drift = remember { Animatable(0f) }
+    val covered = Covered.value
+    LaunchedEffect(covered) {
+        if (covered) return@LaunchedEffect
+        while (true) {
+            val target = if (drift.value < 0.5f) 1f else 0f
+            drift.animateTo(target, tween((24_000 * kotlin.math.abs(target - drift.value)).toInt().coerceAtLeast(1), easing = LinearEasing))
+        }
+    }
+    val t = drift.value
     Box(
         modifier
             .fillMaxSize()

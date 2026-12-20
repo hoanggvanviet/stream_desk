@@ -477,7 +477,7 @@ private fun MediaBlock(sys: SystemState, art: ImageBitmap?, u: Dp, link: PcLink,
             fontSize = (u * 0.155f).asSp(),
             fontWeight = FontWeight.SemiBold,
             maxLines = 1,
-            modifier = Modifier.basicMarquee(iterations = Int.MAX_VALUE, initialDelayMillis = 2000),
+            modifier = if (Covered.value) Modifier else Modifier.basicMarquee(iterations = Int.MAX_VALUE, initialDelayMillis = 2000),
         )
         if (!none && sys.artist.isNotBlank()) {
             Text(

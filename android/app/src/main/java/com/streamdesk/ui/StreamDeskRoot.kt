@@ -21,6 +21,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import com.streamdesk.LinkState
@@ -109,7 +110,13 @@ fun StreamDeskRoot(link: PcLink, voice: VoiceAssistant) {
                 }
             },
     ) {
-        Crossfade(targetState = state is LinkState.Connected, animationSpec = tween(400), label = "screen") { connected ->
+        // Khi đồng hồ đã che kín: không vẽ màn điều khiển bên dưới (vẫn giữ nguyên trạng thái của nó).
+        Crossfade(
+            targetState = state is LinkState.Connected,
+            animationSpec = tween(400),
+            label = "screen",
+            modifier = Modifier.drawWithContent { if (!Covered.value) drawContent() },
+        ) { connected ->
             val s = state
             if (connected && s is LinkState.Connected) {
                 MixerScreen(s, mixer, icons, link, voice)
@@ -120,6 +127,11 @@ fun StreamDeskRoot(link: PcLink, voice: VoiceAssistant) {
 
         FocusHint(Modifier.align(androidx.compose.ui.Alignment.TopCenter))
 
+        LaunchedEffect(showClock) {
+            // Đợi đồng hồ hiện xong rồi mới dừng chuyển động bên dưới.
+            if (showClock) delay(800)
+            Covered.value = showClock
+        }
         AnimatedVisibility(
             visible = showClock,
             enter = fadeIn(tween(700)) + scaleIn(Ios.smooth(), initialScale = 1.08f),

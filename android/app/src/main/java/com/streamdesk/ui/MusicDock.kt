@@ -5,6 +5,7 @@ import android.graphics.Bitmap
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -83,6 +84,9 @@ import kotlin.math.roundToInt
 private const val PREF_OPEN = "clock_music_open"
 private val GAP = 14.dp
 
+/** Trượt ra/vào êm, không nảy: nhanh lúc đầu, chậm dần khi tới nơi. */
+private val SLIDE = tween<Float>(420, easing = CubicBezierEasing(0.2f, 0f, 0f, 1f))
+
 /**
  * Màn đồng hồ có thêm widget nhạc khi máy tính đang mở nhạc.
  * Ngang: widget ở bên phải; dọc: ở dưới. Vuốt từ phải sang trái ở bất kỳ đâu để hiện, vuốt ngược lại (hoặc kéo widget ra mép) để ẩn,
@@ -107,16 +111,16 @@ fun ClockWithMusic(
         if (v != open) haptic.performHapticFeedback(HapticFeedbackType.SegmentTick)
         open = v
         prefs.edit().putBoolean(PREF_OPEN, v).apply()
-        scope.launch { reveal.animateTo(if (v) 1f else 0f, Ios.bouncy()) }
+        scope.launch { reveal.animateTo(if (v) 1f else 0f, SLIDE) }
     }
-    LaunchedEffect(hasMusic) { reveal.animateTo(if (hasMusic && open) 1f else 0f, Ios.smooth()) }
+    LaunchedEffect(hasMusic) { reveal.animateTo(if (hasMusic && open) 1f else 0f, SLIDE) }
 
     BoxWithConstraints(modifier.background(Color.Black)) {
         val landscape = maxWidth > maxHeight
         val panelMain: Dp = if (landscape) minOf(320.dp, maxWidth * 0.42f) else maxWidth - GAP * 2
         val panelCross: Dp = if (landscape) minOf(maxHeight - GAP * 2, 300.dp) else minOf(250.dp, maxHeight * 0.4f)
         val travel = panelMain.takeIf { landscape } ?: panelCross
-        val r = reveal.value.coerceIn(0f, 1.05f)
+        val r = reveal.value.coerceIn(0f, 1f)
         val taken = (travel + GAP * 2) * r.coerceAtMost(1f)
 
         clock(
@@ -144,12 +148,12 @@ fun ClockWithMusic(
                         if (landscape) {
                             detectHorizontalDragGestures(onDragEnd = { setOpen(reveal.value > 0.5f) }, onDragCancel = { setOpen(open) }) { c, dx ->
                                 c.consume()
-                                scope.launch { reveal.snapTo((reveal.value - dx / dragPx).coerceIn(0f, 1.05f)) }
+                                scope.launch { reveal.snapTo((reveal.value - dx / dragPx).coerceIn(0f, 1f)) }
                             }
                         } else {
                             detectVerticalDragGestures(onDragEnd = { setOpen(reveal.value > 0.5f) }, onDragCancel = { setOpen(open) }) { c, dy ->
                                 c.consume()
-                                scope.launch { reveal.snapTo((reveal.value - dy / dragPx).coerceIn(0f, 1.05f)) }
+                                scope.launch { reveal.snapTo((reveal.value - dy / dragPx).coerceIn(0f, 1f)) }
                             }
                         }
                     }
