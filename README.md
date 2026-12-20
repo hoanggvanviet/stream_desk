@@ -20,11 +20,15 @@ Biến điện thoại Android thành một màn điều khiển phụ cho máy 
 
 ## Ảnh màn hình
 
+| Giao diện tối | Đồng hồ kèm widget nhạc |
+|---|---|
+| ![Giao diện tối](docs/screenshots/control-dark.jpg) | ![Đồng hồ và widget nhạc](docs/screenshots/clock-music.jpg) |
+
 | Âm lượng từng ứng dụng | Hỏi lại trước khi tắt máy |
 |---|---|
 | ![Âm lượng từng ứng dụng](docs/screenshots/app-volume.jpg) | ![Tắt máy](docs/screenshots/power.jpg) |
 
-| Đang phát: hàng chờ | Playlist |
+| Đang phát: hàng chờ, âm lượng Chrome | Playlist |
 |---|---|
 | ![Hàng chờ](docs/screenshots/now-playing.jpg) | ![Playlist](docs/screenshots/playlists.jpg) |
 
