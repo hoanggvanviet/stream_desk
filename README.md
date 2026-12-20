@@ -1,0 +1,85 @@
+# Stream Desk
+
+Biến điện thoại Android thành một màn điều khiển phụ cho máy tính Windows, kiểu Control Center của iPhone.
+
+## Tính năng
+
+- **Âm lượng:** thanh trượt âm lượng tổng. Chạm vào thanh để mở bảng chỉnh riêng từng ứng dụng (Chrome, Discord, game…).
+- **Độ sáng màn hình:** chỉnh độ sáng màn hình máy tính (DDC/CI) ngay từ điện thoại.
+- **Mic và loa:** nút tắt/bật mic và tắt/bật tiếng nhanh.
+- **Nguồn:** khóa máy, ngủ, khởi động lại, tắt máy (có hỏi lại trước khi ngủ, khởi động lại hoặc tắt).
+- **Nhạc:** xem bài đang phát kèm ảnh bìa; phát/dừng, bài trước, bài sau.
+- **YouTube Music:** xem hàng chờ, mở playlist, tìm bài và chọn bài để phát trên máy tính.
+- **Đồng hồ StandBy:** tự hiện khi không dùng, có 3 kiểu (trắng, hồng, lật số).
+- **Bật máy tính từ xa:** khi điện thoại không thấy máy tính, hiện nút gửi Wake-on-LAN.
+- **Không làm phiền:** khi mở app, điện thoại tự chặn thông báo; thoát app thì trở lại như cũ.
+- **Kết nối:** qua cáp USB hoặc tự tìm máy tính trong cùng mạng Wi-Fi.
+
+## Cài đặt
+
+Cần: Windows 10/11, Python 3.13, điện thoại Android 8 trở lên, Chrome (nếu dùng YouTube Music).
+
+**1. Chương trình trên máy tính**
+
+```powershell
+cd server
+python -m venv .venv
+.venv\Scripts\pip install -r requirements.txt
+powershell -ExecutionPolicy Bypass -File ..\scripts\install_autostart.ps1
+```
+
+Lệnh cuối cho chương trình tự chạy mỗi khi đăng nhập Windows (biểu tượng ở khay hệ thống, chuột phải → Thoát để tắt). Lần đầu nên chạy tay một lần bằng `.venv\Scripts\pythonw.exe main.py`.
+
+**2. App trên điện thoại**
+
+Cắm cáp, bật gỡ lỗi USB trên điện thoại, rồi:
+
+```powershell
+cd android
+.\gradlew.bat installDebug
+```
+
+**3. Extension YouTube Music (không bắt buộc)**
+
+1. Mở `chrome://extensions` trong Chrome, bật **Developer mode** ở góc trên bên phải.
+2. Bấm **Load unpacked** và chọn thư mục `chrome-extension`.
+3. Tải lại tab `music.youtube.com`.
+
+## Hướng dẫn sử dụng
+
+**Kết nối:** mở app Stream Desk. App tự tìm máy tính qua cáp USB, không có cáp thì tìm qua Wi-Fi (điện thoại và máy tính phải chung mạng).
+
+**Màn điều khiển**
+
+| Thao tác | Kết quả |
+|---|---|
+| Kéo thanh loa | Chỉnh âm lượng tổng |
+| Chạm thanh loa | Mở bảng âm lượng từng ứng dụng |
+| Kéo thanh mặt trời | Chỉnh độ sáng màn hình máy tính |
+| Chạm nút mic / loa | Tắt hoặc bật mic / tiếng |
+| Chạm khối nhạc | Mở màn Đang phát |
+| Chạm khóa / trăng / vòng tròn / nút nguồn | Khóa / ngủ / khởi động lại / tắt máy |
+| Chạm 2 lần vào chỗ trống | Sang đồng hồ |
+
+**Đồng hồ**
+
+- Tự hiện sau 20 giây không chạm.
+- Chạm 1 lần để quay lại màn điều khiển.
+- Vuốt 2 ngón để đổi kiểu đồng hồ.
+
+**Đang phát (YouTube Music)**
+
+Cần mở tab YouTube Music trong Chrome đã cài extension.
+
+- **Tiếp theo:** hàng chờ hiện tại, chạm một bài để phát.
+- **Playlist:** playlist trong thư viện của bạn, chạm để phát cả playlist.
+- **Tìm kiếm:** gõ tên bài, chạm kết quả để phát.
+- Kéo thanh thời gian để tua.
+
+**Chặn thông báo**
+
+Lần đầu mở app, bấm **Cấp quyền** ở trên cùng và bật Stream Desk trong danh sách "Quyền truy cập Không làm phiền". Sau đó mỗi lần mở app, thông báo trên điện thoại sẽ bị chặn (trừ báo thức và nhạc).
+
+**Bật máy tính từ xa**
+
+Khi máy tính đang ngủ hoặc tắt, app hiện nút bật máy. Điện thoại phải chung Wi-Fi với máy tính. Muốn bật từ trạng thái tắt hẳn thì cần bật Wake-on-LAN trong BIOS.

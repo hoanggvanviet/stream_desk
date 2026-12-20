@@ -1,0 +1,21 @@
+{
+  "manifest_version": 3,
+  "name": "StreamDesk – YouTube Music",
+  "version": "1.0.0",
+  "description": "Cho điện thoại StreamDesk xem hàng chờ, playlist và chọn bài trên YouTube Music.",
+  "background": { "service_worker": "background.js" },
+  "host_permissions": ["https://music.youtube.com/*", "http://127.0.0.1/*"],
+  "content_scripts": [
+    {
+      "matches": ["https://music.youtube.com/*"],
+      "js": ["page.js"],
+      "world": "MAIN",
+      "run_at": "document_idle"
+    },
+    {
+      "matches": ["https://music.youtube.com/*"],
+      "js": ["bridge.js"],
+      "run_at": "document_idle"
+    }
+  ]
+}
