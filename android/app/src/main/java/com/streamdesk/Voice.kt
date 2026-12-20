@@ -179,31 +179,39 @@ class VoiceAssistant(private val context: Context, private val link: PcLink) {
             return
         }
         val now = SystemClock.uptimeMillis()
+        val inSession = now < awakeUntil
         val hasWake = WAKE.containsMatchIn(text)
-        if (!hasWake && now >= awakeUntil) {
-            if (_ui.value.phase == VoicePhase.Awake) idle()
-            return
-        }
-        if (!isOwner(spk, frames)) {
-            show(VoicePhase.Rejected, "Không phải giọng chủ máy")
-            awakeUntil = 0L
-            return
+
+        if (!inSession) {
+            if (!hasWake) {
+                if (_ui.value.phase == VoicePhase.Awake) idle()
+                return
+            }
+            // "Javit ơi" là câu mở khóa: chỉ câu này cần đúng giọng chủ máy.
+            if (!isOwner(spk, frames)) {
+                show(VoicePhase.Rejected, "Không phải giọng chủ máy")
+                return
+            }
         }
 
-        val command = stripWake(text)
+        // Đã mở khóa: ai nói lệnh cũng được, mỗi câu gia hạn phiên thêm SESSION_MS.
+        awakeUntil = now + SESSION_MS
+        main.removeCallbacks(idleRunnable)
+        main.removeCallbacks(clearRunnable)
+        main.postDelayed(idleRunnable, SESSION_MS)
+
+        val command = if (hasWake) stripWake(text) else text
         if (command.isBlank()) {
-            awakeUntil = now + AWAKE_MS
             _ui.value = VoiceUi(VoicePhase.Awake, "Đang nghe…")
-            main.removeCallbacks(idleRunnable)
-            main.postDelayed(idleRunnable, AWAKE_MS)
             return
         }
-        awakeUntil = 0L
         val reply = execute(command)
-        if (reply != null) show(VoicePhase.Done, reply) else show(VoicePhase.Unknown, "Chưa hiểu: \"$command\"")
+        _ui.value = VoiceUi(VoicePhase.Awake, reply ?: "Chưa hiểu: \"$command\"")
     }
 
-    private val idleRunnable = Runnable { if (_ui.value.phase == VoicePhase.Awake) idle() }
+    private val idleRunnable = Runnable {
+        if (SystemClock.uptimeMillis() >= awakeUntil && _ui.value.phase == VoicePhase.Awake) idle()
+    }
 
     private fun idle() {
         awakeUntil = 0L
@@ -285,7 +293,13 @@ class VoiceAssistant(private val context: Context, private val link: PcLink) {
     // ---------- Lệnh ----------
 
     /** Thực hiện lệnh, trả về câu xác nhận; null nếu không hiểu. */
-    private fun execute(cmd: String): String? {
+    private fun execute(heard: String): String? {
+        // Ưu tiên câu lệnh đầy đủ dài nhất nằm trong câu nghe được; nếu không có thì đoán theo từ khóa,
+        // nhưng khi đoán thì không bao giờ làm các lệnh nguy hiểm (khóa/ngủ/tắt máy/xóa giọng).
+        val phrase = COMMANDS.filter { heard.contains(it) }.maxByOrNull { it.length }
+        val strict = phrase != null
+        val cmd = phrase ?: heard
+        if (!strict && DANGER.any { cmd.contains(it) } && !SAFE_HINT.any { cmd.contains(it) }) return null
         val mixer = link.mixer.value
         val sys = link.system.value
         val n = parseNumber(cmd)
@@ -294,6 +308,7 @@ class VoiceAssistant(private val context: Context, private val link: PcLink) {
         fun emit(a: VoiceAction) = _actions.tryEmit(a)
 
         return when {
+            !strict && has("xóa", "khởi", "ngủ", "khóa", "tắt máy") && !has("mic", "mích", "micro", "tiếng", "loa", "nhạc", "sáng") -> null
             has("xóa giọng", "xoá giọng") -> {
                 clearVoicePrint()
                 "Đã xóa mẫu giọng. Bấm Cài đặt giọng để làm lại"
@@ -360,12 +375,12 @@ class VoiceAssistant(private val context: Context, private val link: PcLink) {
     companion object {
         private const val TAG = "Voice"
         private const val SAMPLE_RATE = 16000f
-        private const val AWAKE_MS = 6000L
+        private const val SESSION_MS = 10_000L
         private const val MIN_SPK_FRAMES = 40
         private const val MIN_ENROLL_FRAMES = 50
         const val PREF_PRINT = "voice_print"
         const val PREF_THRESHOLD = "voice_threshold"
-        const val DEFAULT_THRESHOLD = 0.55f
+        const val DEFAULT_THRESHOLD = 0.45f
 
         /** "Javit" với mô hình tiếng Việt nghe thành "gia vít" hoặc "da vít". */
         private val WAKE = Regex("(gia|da|di) vít( ơi)?")
@@ -389,6 +404,9 @@ class VoiceAssistant(private val context: Context, private val link: PcLink) {
             "mở danh sách nhạc", "danh sách nhạc", "xem đồng hồ", "đồng hồ", "quay lại", "đóng", "thôi", "hủy",
             "khóa máy", "cho máy ngủ", "tắt máy", "khởi động lại", "xóa giọng",
         ) + TENS.flatMap { listOf("âm lượng $it", "độ sáng $it") }
+
+        private val DANGER = listOf("khóa", "ngủ", "tắt máy", "khởi", "xóa")
+        private val SAFE_HINT = listOf("mic", "mích", "micro", "tiếng", "loa", "nhạc", "sáng", "âm lượng")
 
         private val GRAMMAR = JSONArray(
             WAKES + COMMANDS + WAKES.filter { it.endsWith("ơi") }.flatMap { w -> COMMANDS.map { "$w $it" } } + "[unk]",
