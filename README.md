@@ -2,6 +2,8 @@
 
 Biến điện thoại Android thành một màn điều khiển phụ cho máy tính Windows, kiểu Control Center của iPhone.
 
+![Màn điều khiển](docs/screenshots/control.jpg)
+
 ## Tính năng
 
 - **Âm lượng:** thanh trượt âm lượng tổng. Chạm vào thanh để mở bảng chỉnh riêng từng ứng dụng (Chrome, Discord, game…).
@@ -14,6 +16,24 @@ Biến điện thoại Android thành một màn điều khiển phụ cho máy 
 - **Bật máy tính từ xa:** khi điện thoại không thấy máy tính, hiện nút gửi Wake-on-LAN.
 - **Không làm phiền:** khi mở app, điện thoại tự chặn thông báo; thoát app thì trở lại như cũ.
 - **Kết nối:** qua cáp USB hoặc tự tìm máy tính trong cùng mạng Wi-Fi.
+
+## Ảnh màn hình
+
+| Âm lượng từng ứng dụng | Hỏi lại trước khi tắt máy |
+|---|---|
+| ![Âm lượng từng ứng dụng](docs/screenshots/app-volume.jpg) | ![Tắt máy](docs/screenshots/power.jpg) |
+
+| Đang phát: hàng chờ | Playlist |
+|---|---|
+| ![Hàng chờ](docs/screenshots/now-playing.jpg) | ![Playlist](docs/screenshots/playlists.jpg) |
+
+| Tìm bài | Đồng hồ StandBy trắng |
+|---|---|
+| ![Tìm kiếm](docs/screenshots/search.jpg) | ![Đồng hồ trắng](docs/screenshots/clock-white.jpg) |
+
+| Đồng hồ StandBy hồng | Đồng hồ lật số |
+|---|---|
+| ![Đồng hồ hồng](docs/screenshots/clock-pink.jpg) | ![Đồng hồ lật](docs/screenshots/clock-flip.jpg) |
 
 ## Cài đặt
 

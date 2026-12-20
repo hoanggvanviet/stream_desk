@@ -36,11 +36,14 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        window.decorView.removeCallbacks(watchBars)
+        window.decorView.postDelayed(watchBars, 2000)
         Focus.refresh(this) // quay lại từ trang Cài đặt sau khi cấp quyền
         Focus.enter(this)
     }
 
     override fun onStop() {
+        window.decorView.removeCallbacks(watchBars)
         link.stop()
         Focus.exit(this)
         super.onStop()
@@ -52,6 +55,20 @@ class MainActivity : ComponentActivity() {
     }
 
     private val rehide = Runnable { hideSystemBars() }
+
+    // Lưới an toàn: có lúc listener ở trên không được gọi (ví dụ đóng bàn phím bằng nút Tìm),
+    // nên cứ 2 giây kiểm tra lại, thấy thanh trạng thái hiện mà không có bàn phím thì ẩn đi.
+    private val watchBars = object : Runnable {
+        override fun run() {
+            val insets = ViewCompat.getRootWindowInsets(window.decorView)
+            if (insets != null && !insets.isVisible(WindowInsetsCompat.Type.ime()) &&
+                insets.isVisible(WindowInsetsCompat.Type.statusBars())
+            ) {
+                hideSystemBars()
+            }
+            window.decorView.postDelayed(this, 2000)
+        }
+    }
 
     private fun hideSystemBars() {
         WindowCompat.setDecorFitsSystemWindows(window, false)
