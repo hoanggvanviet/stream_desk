@@ -17,17 +17,22 @@ function sendState(port) {
   for (const s of Object.values(t.last)) ws.send(s);
 }
 
-/** Chọn tab đang phát gần nhất; không tab nào phát thì giữ tab cũ (hoặc tab mở sau cùng). */
+/** Đổi tab đang theo dõi (gửi ngay trạng thái của tab mới lên điện thoại). */
+function setActive(port) {
+  if (port === active) return;
+  active = port;
+  sendState(active);
+}
+
+/** Tab đang theo dõi không còn (hoặc đã dừng phát): chọn tab khác đang phát, không có thì tab mới phát gần nhất. */
 function pickActive() {
   let best = null;
   for (const [port, t] of tabs) {
-    if (!best || t.playedAt > tabs.get(best).playedAt) best = port;
+    if (!best) { best = port; continue; }
+    const b = tabs.get(best);
+    if ((t.playing && !b.playing) || (t.playing === b.playing && t.playedAt > b.playedAt)) best = port;
   }
-  if (active && tabs.has(active) && tabs.get(active).playedAt >= (tabs.get(best)?.playedAt ?? 0)) return;
-  if (best !== active) {
-    active = best;
-    sendState(active);
-  }
+  setActive(best);
 }
 
 function connect() {
@@ -49,16 +54,21 @@ function connect() {
 
 chrome.runtime.onConnect.addListener((port) => {
   if (port.name !== "ytm") return;
-  tabs.set(port, { last: {}, playedAt: 0 });
+  tabs.set(port, { last: {}, playedAt: 0, playing: false });
   if (!active) active = port;
   port.onMessage.addListener((m) => {
     const t = tabs.get(port);
     if (!t) return;
     const s = JSON.stringify(m);
     if (m.type !== "ytm_results") t.last[m.type] = s;
-    if (m.type === "ytm_pos" && !m.paused) {
-      t.playedAt = Date.now();
-      if (port !== active) pickActive();
+    if (m.type === "ytm_pos") {
+      const was = t.playing;
+      t.playing = !m.paused;
+      if (t.playing) t.playedAt = Date.now();
+      // Chỉ đổi tab khi một tab VỪA bắt đầu phát, hoặc tab đang theo dõi dừng mà tab khác còn phát.
+      // (Hai tab cùng phát thì giữ nguyên tab đang theo dõi, không nhảy qua lại.)
+      if (t.playing && !was && port !== active) setActive(port);
+      else if (!t.playing && was && port === active) pickActive();
     }
     if (port === active && isOpen()) ws.send(s);
   });
